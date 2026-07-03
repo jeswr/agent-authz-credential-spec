@@ -1,0 +1,9 @@
+{
+  "name": "agent-authz-credential-spec",
+  "kind": "specification",
+  "status": "design",
+  "description": "Agent Authorization Credentials — unofficial CCG-shaped draft: a W3C VC 2.0 profile making each ODRL agent-delegation hop a signed, revocable, status-listed credential (the issuance/integrity half pairing with the odrl-delegation profile's validity/scope half).",
+  "conformsTo": ["jeswr/solid-vc", "jeswr/solid-odrl"],
+  "relatedRepos": ["jeswr/solid-vc", "jeswr/solid-odrl", "jeswr/agentic-solid-vision", "jeswr/solid-webauthn-reauth-spec"],
+  "tr": "w3c-ccg.github.io (target, on CCG work-item adoption — maintainer-gated)"
+}

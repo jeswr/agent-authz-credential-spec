@@ -1,0 +1,1039 @@
+<!DOCTYPE html>
+<!-- AUTHORED-BY Claude Fable 5 — AI-assisted draft awaiting maintainer review; see SOTD + DECISIONS.md -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Agent Authorization Credentials</title>
+  <script src="https://www.w3.org/Tools/respec/respec-w3c" class="remove" defer></script>
+  <script class="remove">
+    var respecConfig = {
+      specStatus: "CG-DRAFT",
+      group: "cg/credentials",
+      shortName: "agent-authz-credential",
+      edDraftURI: "https://jeswr.github.io/agent-authz-credential-spec/",
+      latestVersion: null,
+      github: "jeswr/agent-authz-credential-spec",
+      editors: [
+        {
+          name: "Jesse Wright",
+          url: "https://jeswr.org/#me"
+        }
+      ],
+      copyrightStart: "2026",
+      maxTocLevel: 3,
+      lint: { "no-unused-dfns": false },
+      localBiblio: {
+        "ODRL-DELEGATION": {
+          title: "The ODRL Agent-Delegation Profile",
+          href: "https://w3id.org/jeswr/odrl-delegation",
+          authors: ["Jesse Wright"],
+          status: "Draft profile specification (implemented by @jeswr/solid-odrl)"
+        },
+        "SOLID-VC-IMPL": {
+          title: "@jeswr/solid-vc — VC 2.0 Data Integrity issue/verify reference implementation",
+          href: "https://github.com/jeswr/solid-vc",
+          authors: ["Jesse Wright"],
+          status: "Reference implementation (experimental)"
+        },
+        "SOLID-ODRL-IMPL": {
+          title: "@jeswr/solid-odrl — ODRL 2.2 evaluator + delegation-chain evaluator reference implementation",
+          href: "https://github.com/jeswr/solid-odrl",
+          authors: ["Jesse Wright"],
+          status: "Reference implementation (experimental)"
+        },
+        "ACCOUNTABLE-AGENTS": {
+          title: "The Accountable Web of Agents",
+          href: "https://github.com/jeswr/agentic-solid-vision",
+          authors: ["Jesse Wright"],
+          status: "Vision paper (draft)"
+        },
+        "SOLID-OIDC": {
+          title: "Solid-OIDC",
+          href: "https://solidproject.org/TR/oidc",
+          authors: ["Aaron Coburn", "elf Pavlik", "Dmitri Zagidulin"],
+          publisher: "W3C Solid Community Group",
+          status: "Version 0.1.0, Draft Community Group Report"
+        },
+        "WAC": {
+          title: "Web Access Control",
+          href: "https://solidproject.org/TR/wac",
+          publisher: "W3C Solid Community Group",
+          status: "Draft Community Group Report"
+        },
+        "WEBID": {
+          title: "WebID 1.0",
+          href: "https://www.w3.org/2005/Incubator/webid/spec/identity/",
+          authors: ["Andrei Sambra", "Henry Story", "Tim Berners-Lee"],
+          publisher: "W3C WebID Community Group",
+          status: "Editor's Draft"
+        }
+      }
+    };
+  </script>
+</head>
+<body>
+
+<section id="abstract">
+  <p>
+    Autonomous agents act on delegated authority: a person authorizes an agent, an agent enlists a
+    sub-agent, and every hop must be provable, bounded, and revocable after the fact. This note
+    profiles the W3C Verifiable Credentials Data Model 2.0 [[VC-DATA-MODEL-2.0]] for that purpose.
+    An <strong>AgentAuthorizationCredential</strong> is a credential, signed by the delegating
+    principal with a Data Integrity proof [[VC-DATA-INTEGRITY]], whose subject binds the delegating
+    principal's WebID, the authorized agent's WebID, and the ODRL Agreement the authority was
+    granted under — including, for a delegated hop, the
+    <a href="https://w3id.org/jeswr/odrl-delegation"><code>odrld:delegatedUnder</code></a> chain
+    edge of the ODRL Agent-Delegation Profile [[ODRL-DELEGATION]]. Each delegation hop is thereby a
+    signed, status-listed [[VC-BITSTRING-STATUS-LIST]], independently revocable artifact.
+  </p>
+  <p>
+    The design is deliberately layered: this note governs <em>issuance and integrity</em> — who
+    signed a hop, whether it is intact, current, and unrevoked; the ODRL Agent-Delegation Profile
+    governs <em>validity and scope</em> — whether the assembled policy chain actually permits the
+    requested action. A conforming verifier runs both, in that order, fail-closed, and never treats
+    either alone as an authorization decision.
+  </p>
+</section>
+
+<section id="sotd">
+  <p>
+    This document is an <strong>unofficial editor's draft</strong> shaped for the
+    <a href="https://w3c-ccg.github.io/workitem-process/">W3C Credentials Community Group work-item
+    process</a>. It is <strong>not</strong> an adopted CCG work item, has no standing in the CCG,
+    and is not a W3C Standard nor on the W3C standards track. Adoption as a CCG work item requires
+    a proposal to the group and co-editors from more than one organisation; that step has not been
+    taken.
+  </p>
+  <p>
+    <strong>Disclosure:</strong> this draft was AI-assisted (drafted by an AI coding agent operated
+    by the editor, against the cited primary sources and the two reference implementations), and is
+    awaiting the editor's review. The reference implementations [[SOLID-VC-IMPL]]
+    [[SOLID-ODRL-IMPL]] are experimental; <a href="#implementation-status"></a> records honestly
+    which requirements each implements today and which are proposed.
+  </p>
+</section>
+
+<section id="introduction" class="informative">
+  <h2>Introduction</h2>
+  <p>
+    When an autonomous agent negotiates, reads, or writes on someone's behalf, the accountability
+    question — <em>on whose signed authority did this happen?</em> — must have a mechanical answer
+    [[ACCOUNTABLE-AGENTS]]. Two artifact families answer it together:
+  </p>
+  <ul>
+    <li>
+      an <strong>ODRL delegation chain</strong> [[ODRL-MODEL]] [[ODRL-DELEGATION]]: a root
+      Agreement from the resource owner, followed by delegated-hop Agreements, each declaring
+      <code>odrld:delegatedUnder</code> to its parent, evaluated fail-closed for scope, depth,
+      expiry, prohibitions, and duties; and
+    </li>
+    <li>
+      an <strong>AgentAuthorizationCredential per hop</strong> (this note): a Verifiable
+      Credential 2.0, signed by that hop's delegator, binding the hop policy to the delegator's
+      and delegate's WebIDs, carrying a revocation status entry.
+    </li>
+  </ul>
+  <p>
+    The ODRL Agent-Delegation Profile explicitly requires this pairing: its evaluator decides
+    validity and scope <em>given a chain the caller has already authenticated</em> — "the evaluator
+    has no signatures to check … Cryptographic issuance/integrity proof is the credential half of
+    the design" ([[ODRL-DELEGATION]] §5, §10). This note is that credential half. Without it, a
+    syntactically valid chain proves nothing about who authored it; without the profile, a
+    perfectly signed credential proves nothing about what is permitted.
+  </p>
+
+  <section id="layering" class="informative">
+    <h3>The layering in one table</h3>
+    <table class="simple">
+      <thead>
+        <tr><th>Question</th><th>Layer</th><th>Mechanism</th><th>Failure means</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Who issued this hop, and is the artifact intact?</td>
+          <td>Credential — this note, <a href="#verification"></a> Phases A–B</td>
+          <td>VC 2.0 + Data Integrity proof; issuer/subject/policy cross-binding</td>
+          <td>The hop is unattributable or tampered → deny</td>
+        </tr>
+        <tr>
+          <td>Is the hop still standing?</td>
+          <td>Credential — Phase C</td>
+          <td>Bitstring Status List [[VC-BITSTRING-STATUS-LIST]] ∪ <code>odrld:Revocation</code></td>
+          <td>Revoked (in either layer) or status unverifiable → deny</td>
+        </tr>
+        <tr>
+          <td>Does the chain permit this request, now?</td>
+          <td>Policy — [[ODRL-DELEGATION]], Phase D</td>
+          <td><code>evaluateDelegated(chain, request, {now, revoked})</code></td>
+          <td>Out of scope / depth / time / prohibited → deny</td>
+        </tr>
+      </tbody>
+    </table>
+    <p>
+      Implementers MUST NOT conflate the layers (see <a href="#sec-conflation"></a>): a verified
+      credential is <em>evidence</em>, not authorization; a permitting policy chain is
+      <em>meaningless</em> until each hop's credential verifies.
+    </p>
+  </section>
+
+  <section id="conformance-classes">
+    <h3>Conformance</h3>
+    <p>
+      This note defines three conformance classes:
+    </p>
+    <ul>
+      <li>a <dfn>conforming credential</dfn>: an AgentAuthorizationCredential satisfying
+        <a href="#data-model"></a> and <a href="#issuance"></a>;</li>
+      <li>a <dfn>conforming issuer</dfn>: software that emits only conforming credentials and
+        meets the revocation-publication requirements of <a href="#revocation"></a>;</li>
+      <li>a <dfn>conforming chain verifier</dfn>: software that implements the full algorithm of
+        <a href="#verification"></a>, including the fail-closed rules of
+        <a href="#revocation"></a>.</li>
+    </ul>
+  </section>
+</section>
+
+<section id="terminology">
+  <h2>Terminology</h2>
+  <p>This note uses terminology from [[VC-DATA-MODEL-2.0]] (credential, verifiable credential,
+    issuer, credential subject, verifier, verification, validation), [[VC-DATA-INTEGRITY]] (proof,
+    cryptosuite, verification method), [[ODRL-MODEL]] (Policy, Agreement, assigner, assignee), and
+    the ODRL Agent-Delegation Profile [[ODRL-DELEGATION]] (delegation chain, root grant, delegated
+    hop, <code>odrld:delegatedUnder</code>, <code>odrld:delegationDepth</code>,
+    <code>odrld:Revocation</code>, <code>odrld:revokedPolicy</code>). In addition:</p>
+  <dl>
+    <dt><dfn>principal</dfn></dt>
+    <dd>The party granting authority at a given hop — the hop policy's <code>odrl:assigner</code>.
+      For the root grant this is typically the resource owner; for a delegated hop it is the
+      delegating agent. Identified by a WebID [[WEBID]] (a DID [[DID-CORE]] MAY be used where the
+      deployment resolves DIDs; this note's examples use WebIDs).</dd>
+    <dt><dfn>agent</dfn></dt>
+    <dd>The party receiving authority at a hop — the hop policy's <code>odrl:assignee</code>,
+      identified by a WebID (possibly one describing a software agent, e.g. an agent card).</dd>
+    <dt><dfn>hop credential</dfn></dt>
+    <dd>The AgentAuthorizationCredential attesting one delegation hop: issued and signed by that
+      hop's principal, binding the hop policy.</dd>
+    <dt><dfn>credential chain</dfn></dt>
+    <dd>The set of hop credentials covering a delegation chain, one per policy, assembled
+      root-first by following each embedded policy's <code>odrld:delegatedUnder</code> edge.</dd>
+  </dl>
+  <p>The key words MUST, MUST NOT, REQUIRED, SHOULD, SHOULD NOT, RECOMMENDED, MAY, and OPTIONAL in
+    this document are to be interpreted as described in BCP&nbsp;14 [[RFC2119]] [[RFC8174]] when,
+    and only when, they appear in all capitals.</p>
+
+  <section id="namespaces">
+    <h3>Namespaces</h3>
+    <p>This note mints <strong>no new vocabulary</strong>. It uses, verbatim:</p>
+    <table class="simple">
+      <thead><tr><th>Prefix</th><th>Namespace</th><th>Defined by</th></tr></thead>
+      <tbody>
+        <tr><td><code>cred:</code></td><td><code>https://www.w3.org/2018/credentials#</code></td><td>[[VC-DATA-MODEL-2.0]]</td></tr>
+        <tr><td><code>sec:</code></td><td><code>https://w3id.org/security#</code></td><td>[[VC-DATA-INTEGRITY]]</td></tr>
+        <tr><td><code>odrl:</code></td><td><code>http://www.w3.org/ns/odrl/2/</code></td><td>[[ODRL-VOCAB]]</td></tr>
+        <tr><td><code>odrld:</code></td><td><code>https://w3id.org/jeswr/odrl-delegation#</code></td><td>[[ODRL-DELEGATION]]</td></tr>
+        <tr><td><code>svc:</code></td><td><code>https://w3id.org/jeswr/solid-vc#</code></td><td>this note (see below)</td></tr>
+        <tr><td><code>prov:</code></td><td><code>http://www.w3.org/ns/prov#</code></td><td>[[PROV-O]]</td></tr>
+      </tbody>
+    </table>
+    <p>
+      The <code>svc:</code> terms — <code>svc:AgentAuthorizationCredential</code>,
+      <code>svc:authorizes</code>, <code>svc:action</code>, <code>svc:target</code>,
+      <code>svc:policy</code> — were introduced by the reference implementation
+      [[SOLID-VC-IMPL]]; <strong>this note is their normative definition</strong>
+      (<a href="#data-model"></a>). No other term is minted: the chain edge, depth bound, and
+      revocation vocabulary belong to [[ODRL-DELEGATION]], and everything else is standard VC 2.0 /
+      Data Integrity / ODRL 2.2 vocabulary.
+    </p>
+  </section>
+</section>
+
+<section id="data-model">
+  <h2>The AgentAuthorizationCredential</h2>
+
+  <section id="credential-shape">
+    <h3>Credential shape</h3>
+    <p>An <dfn>AgentAuthorizationCredential</dfn> is a [[VC-DATA-MODEL-2.0]] verifiable credential
+      with the following profile. Requirements marked (VC 2.0) restate the base data model and are
+      listed for completeness; the rest are this profile's.</p>
+    <ol>
+      <li><code>type</code> MUST include both <code>VerifiableCredential</code> (VC 2.0) and
+        <code>svc:AgentAuthorizationCredential</code>.</li>
+      <li><code>issuer</code> MUST be the <a>principal</a>'s WebID — the identifier of the party
+        granting the authority. (VC 2.0 permits a URL or object; this profile requires the URL form
+        or an object whose <code>id</code> is the principal's WebID.)</li>
+      <li><code>credentialSubject</code> MUST be a single subject whose <code>id</code> is the
+        <strong>same principal WebID</strong>: the credential is the principal's <em>self-signed
+        assertion</em> "I authorize agent Y under policy P". (Design record: DECISIONS.md D3 —
+        subject = the asserting principal, matching the reference implementation, rather than
+        subject = the agent.)</li>
+      <li>The subject MUST carry <code>svc:authorizes</code> — the authorized <a>agent</a>'s WebID
+        (an IRI).</li>
+      <li>The subject MUST carry <code>svc:policy</code> — the ODRL Agreement granting the
+        authority, bound with content integrity per <a href="#policy-binding"></a>.</li>
+      <li>The subject MAY carry <code>svc:action</code> (IRI(s) of the granted action, e.g. an
+        <code>odrl:</code> action or an <code>acl:</code> mode [[WAC]]) and <code>svc:target</code>
+        (the asset IRI) as <em>informative summaries</em>. A <a>conforming chain verifier</a> MUST
+        NOT use them in the authorization decision — the bound policy alone determines scope
+        (<a href="#sec-summary-claims"></a>).</li>
+      <li><code>validFrom</code> MUST be present (the issuance instant); <code>validUntil</code>
+        SHOULD be present, per the guidance of <a href="#validity-alignment"></a>.</li>
+      <li><code>credentialStatus</code> SHOULD be present as a
+        <code>BitstringStatusListEntry</code> with <code>statusPurpose</code>
+        <code>"revocation"</code> [[VC-BITSTRING-STATUS-LIST]] (see <a href="#revocation"></a>).
+        A hop credential without a status entry is irrevocable at the credential layer and relies
+        wholly on <code>odrld:Revocation</code> and expiry; issuers of multi-hop authority SHOULD
+        NOT omit it.</li>
+      <li><code>proof</code> MUST be a Data Integrity proof per <a href="#issuance"></a>.</li>
+    </ol>
+  </section>
+
+  <section id="hop-profile">
+    <h3>Root grants and delegated hops</h3>
+    <p>A credential chain covers an [[ODRL-DELEGATION]] delegation chain one-to-one:</p>
+    <ul>
+      <li>The <strong>root credential</strong> binds <code>chain[0]</code> (the root grant):
+        issuer = the resource owner's WebID = the root Agreement's <code>odrl:assigner</code>;
+        <code>svc:authorizes</code> = the first agent = its <code>odrl:assignee</code>.</li>
+      <li>A <strong>hop credential</strong> for <code>chain[i]</code> (i ≥ 1) binds a delegated
+        hop: issuer = the delegating agent's WebID = the hop's <code>odrl:assigner</code>;
+        <code>svc:authorizes</code> = the sub-agent = its <code>odrl:assignee</code>. The bound
+        Agreement MUST declare <code>odrld:delegatedUnder &lt;chain[i−1]&gt;</code> — the chain
+        edge rides <em>inside the signed policy content</em>, so tampering with the chain topology
+        invalidates the signature.</li>
+    </ul>
+    <p>
+      The chain is assembled from the policies, not from any credential-to-credential link: this
+      profile deliberately mints no "parent credential" property. Each credential binds one policy;
+      the policies' <code>odrld:delegatedUnder</code> edges give the unique root-first order; the
+      verifier then requires exactly one verified credential per policy
+      (<a href="#verification"></a> step 2). (DECISIONS.md D5.)
+    </p>
+    <p class="note">
+      A deployment MAY anchor the root grant by out-of-band trust instead of a root credential —
+      e.g. the root Agreement fetched over the owner's own pod under [[SOLID-OIDC]]-authenticated,
+      integrity-protected retrieval — since [[ODRL-DELEGATION]] §5 places root trust anchoring on
+      the caller. A <a>conforming chain verifier</a> MUST support the fully-credentialed form and
+      MUST treat an uncredentialed root as trusted only via explicit verifier configuration, never
+      by default.
+    </p>
+  </section>
+
+  <section id="policy-binding">
+    <h3>Binding the policy content, not just its IRI</h3>
+    <p>
+      The signature MUST cover the <em>content</em> of the hop Agreement, not merely its IRI: a
+      credential that binds only <code>svc:policy &lt;iri&gt;</code> leaves the policy document
+      free to be swapped after signing — the delegator would be provably committed to whatever the
+      IRI dereferences to <em>later</em>, an integrity hole. A <a>conforming credential</a>
+      therefore binds the policy in exactly one of two ways:
+    </p>
+    <ol>
+      <li><strong>Embedded (RECOMMENDED):</strong> the object of <code>svc:policy</code> is the
+        Agreement itself, described inline in the credential's claim graph (its
+        <code>odrl:uid</code> carries the policy IRI). The Data Integrity proof is computed over
+        the canonicalized claim graph [[RDF-CANON]], so every policy triple is signed.</li>
+      <li><strong>By reference with digest:</strong> <code>svc:policy</code> is the policy IRI and
+        the credential carries a <code>relatedResource</code> entry for that IRI with
+        <code>digestSRI</code> or <code>digestMultibase</code> (and SHOULD carry
+        <code>mediaType</code>), per [[VC-DATA-MODEL-2.0]] §5.3. The verifier MUST dereference the
+        policy, verify the digest over the retrieved representation, and fail closed on any
+        mismatch or retrieval failure. Because RDF documents have many byte representations, the
+        digest binds one concrete representation; issuers using this form SHOULD publish the policy
+        as an immutable representation (e.g. content-addressed, or a versioned resource that is
+        never rewritten).</li>
+    </ol>
+    <p>
+      A credential with a bare, digest-less <code>svc:policy</code> IRI reference MUST be rejected
+      by a <a>conforming chain verifier</a> (<code>POLICY_INTEGRITY</code>,
+      <a href="#verification"></a>). (DECISIONS.md D4. The reference implementation currently emits
+      the bare-reference form — see <a href="#implementation-status"></a>.)
+    </p>
+  </section>
+
+  <section id="validity-alignment">
+    <h3>Credential validity vs policy validity</h3>
+    <p>The two validity windows mean different things and BOTH are checked:</p>
+    <ul>
+      <li>The <em>policy's</em> <code>odrl:dateTime</code> constraints bound the <strong>grant</strong>:
+        when they lapse, the authority itself ends ([[ODRL-DELEGATION]] §7), whatever the
+        credential says.</li>
+      <li>The <em>credential's</em> <code>validFrom</code>/<code>validUntil</code> bound the
+        <strong>proof artifact's currency</strong>: outside the window, the hop can no longer be
+        proven for access decisions.</li>
+    </ul>
+    <p>
+      An issuer SHOULD set the credential's <code>validUntil</code> to be no earlier than the bound
+      policy's temporal expiry — otherwise the grant becomes unprovable while still nominally in
+      force — and MUST NOT rely on <code>validUntil</code> as the authorization expiry: shortening
+      a grant is the policy's job (or revocation's), because the policy expiry is what the
+      delegation evaluator enforces chain-wide. Conversely, a long-lived credential over an expired
+      policy grants nothing: Phase D denies.
+    </p>
+    <p class="note" title="Audit-time verification">
+      For dispute audit ([[ACCOUNTABLE-AGENTS]] §4), a verifier MAY re-run
+      <a href="#verification"></a> with a historical evaluation instant (the time of the recorded
+      activity) to establish that authority held <em>then</em>; expired credentials remain
+      evidentially useful. Access-control decisions MUST always use the current instant.
+    </p>
+  </section>
+</section>
+
+<section id="issuance">
+  <h2>Issuance requirements</h2>
+  <ol>
+    <li><strong>Issuer identity and key material.</strong> The credential MUST be signed with key
+      material controlled by the issuing <a>principal</a>. The proof's
+      <code>verificationMethod</code> MUST be resolvable to a public key whose controller is the
+      issuer WebID — via the WebID profile document (the key published at
+      <code>&lt;webid&gt;#key-…</code> or a document under the WebID's authority), or via a DID
+      document's <code>assertionMethod</code> relationship where DIDs are used
+      [[VC-DATA-INTEGRITY]]. A verifier's controller check MUST NOT accept a verification method
+      merely because its IRI <em>string</em> looks related to the issuer; it MUST resolve the
+      controller relationship (see <a href="#sec-issuer-binding"></a>).</li>
+    <li><strong>Proof suite.</strong> The proof MUST be a <code>DataIntegrityProof</code>
+      [[VC-DATA-INTEGRITY]] using an asymmetric cryptosuite. Conforming issuers MUST support
+      <code>eddsa-rdfc-2022</code> [[VC-DI-EDDSA]] and MAY support <code>ecdsa-rdfc-2019</code>
+      [[VC-DI-ECDSA]] — the two suites the reference implementation ships (RDFC-1.0
+      canonicalization [[RDF-CANON]], SHA-256, Ed25519 / P-256, <code>proofValue</code> multibase
+      base58-btc). Symmetric or bearer proofs MUST NOT be used: a hop must be verifiable by any
+      relying party holding only public material.</li>
+    <li><strong>Proof purpose.</strong> <code>proofPurpose</code> MUST be
+      <code>assertionMethod</code> — the credential asserts a delegation; it is not itself an
+      authentication or capability-invocation artifact.</li>
+    <li><strong>Delegation authority precondition.</strong> A principal issuing a hop credential
+      for <code>chain[i]</code> (i ≥ 1) SHOULD verify, before issuing, that the parent policy
+      grants it <code>odrl:grantUse</code> for the target with sufficient
+      <code>odrld:delegationDepth</code> ([[ODRL-DELEGATION]] §5.2) — issuing an unauthorized hop
+      wastes nothing security-wise (verification denies it) but creates a signed artifact
+      advertising an over-claim.</li>
+    <li><strong>Status.</strong> When <code>credentialStatus</code> is present, the referenced
+      status list credential MUST be issued and signed by the <em>same</em> issuer as the hop
+      credential (the delegator revokes what the delegator issued), with
+      <code>statusPurpose</code> matching the entry, and the list MUST meet
+      [[VC-BITSTRING-STATUS-LIST]]'s minimum uncompressed size (131,072 entries) for herd
+      privacy.</li>
+    <li><strong>One hop per credential.</strong> A credential MUST bind exactly one Agreement.
+      Bundling several hops under one signature couples their revocation and attribution;
+      presentations (<a href="#presentations"></a>) are the packaging layer.</li>
+  </ol>
+
+  <section id="presentations">
+    <h3>Presenting a chain</h3>
+    <p>
+      When a delegate presents its authority (e.g. to a resource server or a counterparty agent),
+      it SHOULD package the credential chain as a [[VC-DATA-MODEL-2.0]] Verifiable Presentation
+      containing every hop credential, root-first. If the presentation is used in a challenge
+      –response exchange, the presentation proof SHOULD bind <code>challenge</code> and
+      <code>domain</code> per [[VC-DATA-INTEGRITY]] to prevent presentation replay. Note that in
+      Solid deployments the <em>requesting agent's identity</em> is separately authenticated
+      (Solid-OIDC ID token, DPoP-bound [[RFC9449]] [[SOLID-OIDC]]); the presentation carries the
+      authority, the access token proves who is invoking it, and the verifier ties the two
+      together at <a href="#verification"></a> step 6.
+    </p>
+  </section>
+</section>
+
+<section id="verification">
+  <h2>Verification algorithm</h2>
+  <p>
+    Input: a set of AgentAuthorizationCredentials <var>C</var> (or a presentation containing
+    them), a request <var>(agent, action, target)</var>, an evaluation instant <var>now</var>, a
+    trust configuration (the trusted root principal(s), key-resolution machinery, revocation
+    sources), and optionally a challenge/domain expectation. Output: <strong>permit</strong> or
+    <strong>deny</strong>, with structured error codes; the result is two-valued (no
+    <code>notApplicable</code>, matching [[ODRL-DELEGATION]] §5).
+  </p>
+  <p>A <a>conforming chain verifier</a> MUST execute all of the following; any failed step yields
+    <strong>deny</strong> with the named code. Steps 1–2 assemble; A–D are the layered phases of
+    <a href="#layering"></a>.</p>
+  <ol>
+    <li><strong>Extract policies.</strong> From each credential in <var>C</var>, obtain its bound
+      Agreement (<a href="#policy-binding"></a>): embedded content, or dereferenced-and-digest-
+      verified content. Digest mismatch, retrieval failure, or a bare digest-less reference →
+      <code>POLICY_INTEGRITY</code>.</li>
+    <li><strong>Assemble the chain.</strong> Order the policies root-first by
+      <code>odrld:delegatedUnder</code>. The result MUST be a single linear chain — one root (no
+      <code>delegatedUnder</code>), each subsequent policy pointing at exactly its predecessor, no
+      cycles, duplicates, gaps, or branches within the presented set — and exactly one credential
+      MUST bind each policy (except an explicitly-configured uncredentialed root,
+      <a href="#hop-profile"></a>). Otherwise → <code>CHAIN_MALFORMED</code>.</li>
+    <li><strong>Phase A — verify each credential.</strong> For every credential, run VC
+      verification with the SAME <var>now</var>: structural well-formedness; at least one proof; a
+      registered, permitted cryptosuite; signature over the canonical claim graph;
+      issuer–verification-method controller binding; <code>proofPurpose</code> =
+      <code>assertionMethod</code>; <var>now</var> ∈ [<code>validFrom</code>,
+      <code>validUntil</code>]. (These are gates 1–8 of the reference verifier
+      [[SOLID-VC-IMPL]].) Any failure → that verifier's structured code
+      (<code>INVALID_SIGNATURE</code>, <code>EXPIRED</code>, …).</li>
+    <li><strong>Phase B — cross-binding.</strong> For the credential binding
+      <code>chain[i]</code>:
+      <ul>
+        <li><code>issuer</code> = <code>credentialSubject.id</code> =
+          <code>chain[i]</code>'s <code>odrl:assigner</code>;</li>
+        <li><code>svc:authorizes</code> = <code>chain[i]</code>'s <code>odrl:assignee</code>;</li>
+        <li>for i ≥ 1, <code>chain[i]</code> declares
+          <code>odrld:delegatedUnder &lt;chain[i−1]&gt;</code>;</li>
+        <li>the root credential's issuer is a configured trusted root principal for
+          <var>target</var> (for a resource server: the resource owner / controller).</li>
+      </ul>
+      Any mismatch → <code>BINDING_MISMATCH</code>. This is what discharges [[ODRL-DELEGATION]]
+      §5's precondition that "each hop is genuinely attributable to its
+      <code>odrl:assigner</code>".</li>
+    <li><strong>Phase C — status and revocation.</strong> Build the revoked set per
+      <a href="#revocation"></a>: check every credential's Bitstring status entry (retrieval
+      failure → <code>STATUS_RETRIEVAL_ERROR</code>, deny; bit set → that credential's policy IRI
+      joins the revoked set) and gather trusted <code>odrld:Revocation</code> statements (their
+      <code>odrld:revokedPolicy</code> IRIs join the revoked set). A revoked ROOT or any revoked
+      hop will fail Phase D; a verifier MAY short-circuit to <code>REVOKED</code>.</li>
+    <li><strong>Phase D — policy evaluation.</strong> Hand the assembled chain, the request, the
+      shared <var>now</var>, and the revoked set to an [[ODRL-DELEGATION]]-conforming evaluator
+      (reference: <code>evaluateDelegated(chain, request, { now, revoked })</code>
+      [[SOLID-ODRL-IMPL]]). The requesting agent MUST be the leaf policy's assignee — and, where
+      the request arrives over an authenticated protocol, MUST be the authenticated WebID (e.g.
+      the DPoP-bound token's <code>webid</code> claim [[SOLID-OIDC]]): holding a credential chain
+      is not authority; <em>being</em> the delegate it names is. Evaluator result ≠
+      <code>permit</code> → <code>POLICY_DENIED</code>.</li>
+  </ol>
+  <p><strong>Permit</strong> is returned only when every step above passed. Verifiers MUST NOT
+    reorder Phase D before A–C in a way that reports permit on an unverified chain, and MUST use
+    one evaluation instant across all phases (<a href="#sec-replay"></a>).</p>
+  <p class="note" title="What this algorithm is not">
+    Per [[VC-DATA-MODEL-2.0]]'s verification/validation distinction, Phases A–C are
+    <em>verification</em> (authenticity and currency of the artifacts) and Phase D is the
+    verifier's <em>validation</em> logic for the delegation use case. Passing all phases
+    authorizes exactly the evaluated request — nothing wider; each new request re-runs Phase D
+    (and MAY reuse cached Phase A–C results within the verifier's freshness policy).
+  </p>
+</section>
+
+<section id="revocation">
+  <h2>Revocation: Bitstring Status List ↔ <code>odrld:Revocation</code></h2>
+  <p>Two revocation mechanisms coexist by design, because they serve different parties:</p>
+  <ul>
+    <li>The <strong>Bitstring Status List</strong> entry lets the <em>credential's own issuer</em>
+      (the hop's delegator) revoke at the credential layer — cheap, standard, herd-private, and
+      checkable by any VC verifier with no ODRL machinery.</li>
+    <li>The <strong><code>odrld:Revocation</code></strong> statement ([[ODRL-DELEGATION]] §4.3,
+      §7) lets any <em>ancestor assigner</em> withdraw a policy at the policy layer — crucially
+      including hops whose credentials the ancestor did NOT issue and whose status lists it does
+      not control. The owner can always cut off a whole subtree this way.</li>
+  </ul>
+
+  <section id="revocation-publication">
+    <h3>Publication (issuer-side) requirements</h3>
+    <ol>
+      <li>A <a>conforming issuer</a> revoking a hop it issued MUST set the credential's status bit
+        (<code>statusPurpose</code> <code>"revocation"</code>) AND SHOULD publish
+        <code>[] a odrld:Revocation ; odrld:revokedPolicy &lt;policy&gt;</code> at the location
+        [[ODRL-DELEGATION]] §7 prescribes (beside the policy, under the revoker's authority) — the
+        bit serves credential-layer verifiers, the statement serves policy-layer tooling and
+        auditors.</li>
+      <li>An ancestor revoking a <em>descendant</em> hop (whose credential it did not issue)
+        publishes the <code>odrld:Revocation</code> statement; it cannot and need not touch the
+        descendant's status list.</li>
+      <li>Revocation with purpose <code>"revocation"</code> is permanent: an issuer MUST NOT clear
+        a revocation bit once set. Temporary holds use <code>statusPurpose</code>
+        <code>"suspension"</code>, which maps to deny-while-set and MUST NOT be expressed as
+        <code>odrld:Revocation</code> (which is irreversible).</li>
+    </ol>
+  </section>
+
+  <section id="revocation-verification">
+    <h3>Verification-side mapping — both directions, fail-closed</h3>
+    <ol>
+      <li><strong>Bit → policy.</strong> A set revocation (or suspension) bit on the credential
+        binding <code>chain[i]</code> MUST be treated as revoking <code>chain[i]</code> itself:
+        its IRI enters the Phase D revoked set (equivalently, the chain is denied). The credential
+        and its policy stand or fall together — there is no "credential revoked but policy still
+        fine" state, because an unproven hop is an invalid hop.</li>
+      <li><strong>Statement → credential.</strong> A trusted <code>odrld:Revocation</code> of
+        <code>chain[i]</code> MUST deny the chain even when the corresponding credential's status
+        bit is clear and its signature verifies. Trust follows [[ODRL-DELEGATION]] §7: the
+        statement counts only when attributable to the revoked policy's assigner or an ancestor
+        assigner in its chain; verifiers SHOULD require that attribution to be authenticated
+        (retrieval from a location the revoker controls, or — RECOMMENDED — the statement carried
+        in a credential signed by the revoker under this same note's issuance rules).</li>
+      <li><strong>Disagreement resolves closed.</strong> The effective revoked set is the UNION of
+        the two layers. A clear bit never overrides a trusted statement; a missing statement never
+        overrides a set bit. No conflict between the layers may resolve to permit.</li>
+      <li><strong>Unavailability resolves closed.</strong> A status list that cannot be retrieved,
+        whose own credential fails verification, whose <code>statusPurpose</code> does not match
+        the entry, or whose bitstring is shorter than the minimum → the hop is unverifiable →
+        deny (<code>STATUS_RETRIEVAL_ERROR</code>, mirroring [[VC-BITSTRING-STATUS-LIST]]'s
+        validation error). Verifiers SHOULD cache status lists within the list's
+        <code>ttl</code> to bound the availability coupling (<a href="#sec-status-availability"></a>);
+        a cached, in-<code>ttl</code> list MAY be used when the origin is unreachable.</li>
+      <li><strong>Monotonicity.</strong> Once a verifier has observed hop revocation (either
+        layer), it SHOULD NOT treat a later clear observation as un-revoking (for purpose
+        <code>"revocation"</code>); suspension is the reversible purpose.</li>
+    </ol>
+  </section>
+</section>
+
+<section id="prov">
+  <h2>PROV attribution emitted by a verifier</h2>
+  <p>
+    After a successful verification, a verifier MAY emit the accountability trail as [[PROV-O]]
+    triples, extending [[ODRL-DELEGATION]] §8's <code>delegationProvenance(chain)</code> set with
+    the credential layer — per hop <var>i</var> with credential <var>vc<sub>i</sub></var>:
+  </p>
+  <pre class="example" title="Verifier-emitted PROV (per hop)">
+&lt;policy_i&gt;    prov:wasAttributedTo   &lt;assigner_i&gt; .      # who issued the hop     (§8, profile)
+&lt;policy_i&gt;    odrld:delegatedUnder   &lt;policy_{i-1}&gt; .    # the authority edge      (§8, profile)
+&lt;policy_i&gt;    prov:wasDerivedFrom    &lt;policy_{i-1}&gt; .    # its PROV super-property (§8, profile)
+&lt;assignee_i&gt;  prov:actedOnBehalfOf   &lt;assigner_i&gt; .      # agent-level delegation  (§8, profile)
+
+&lt;policy_i&gt;    prov:hadPrimarySource  &lt;vc_i&gt; .            # the signed artifact the hop was proven from
+&lt;vc_i&gt;        prov:wasAttributedTo   &lt;issuer_i&gt; .        # == assigner_i after Phase B</pre>
+  <p>
+    The verification act itself SHOULD be recorded as a <code>prov:Activity</code> that
+    <code>prov:used</code> each credential and the status lists consulted, so an audit can later
+    show not only that authority existed but that it was <em>checked</em> — closing the loop of
+    the accountability walk in [[ACCOUNTABLE-AGENTS]] §4 (artifact → activity → agent → mandate →
+    principal).
+  </p>
+</section>
+
+<section id="example" class="informative">
+  <h2>Worked example: issue → delegate → verify → revoke</h2>
+  <p>
+    The actors follow the accountability scenario of [[ACCOUNTABLE-AGENTS]] §4 and the worked
+    chain of [[ODRL-DELEGATION]] §9: <strong>Alice</strong>
+    (<code>https://alice.example/profile/card#me</code>) authorizes her <strong>research
+    agent&nbsp;A</strong> (<code>https://agent-a.example/id#it</code>) to read a dataset and to
+    delegate one level further; A enlists <strong>summariser&nbsp;B</strong>
+    (<code>https://agent-b.example/id#it</code>).
+  </p>
+
+  <section>
+    <h3>Step 1 — Alice issues the root credential</h3>
+    <p>Alice signs the root grant (the Agreement of [[ODRL-DELEGATION]] §9, embedded) with her
+      WebID key. JSON-LD form:</p>
+    <pre class="example json" title="Root AgentAuthorizationCredential (Alice → agent A)">
+{
+  "@context": [
+    "https://www.w3.org/ns/credentials/v2",
+    {
+      "svc": "https://w3id.org/jeswr/solid-vc#",
+      "odrl": "http://www.w3.org/ns/odrl/2/",
+      "odrld": "https://w3id.org/jeswr/odrl-delegation#"
+    }
+  ],
+  "id": "https://alice.example/credentials/root-grant",
+  "type": ["VerifiableCredential", "svc:AgentAuthorizationCredential"],
+  "issuer": "https://alice.example/profile/card#me",
+  "validFrom": "2026-07-01T00:00:00Z",
+  "validUntil": "2027-07-01T00:00:00Z",
+  "credentialSubject": {
+    "id": "https://alice.example/profile/card#me",
+    "svc:authorizes": { "@id": "https://agent-a.example/id#it" },
+    "svc:policy": {
+      "@id": "https://alice.example/policies/root",
+      "@type": "odrl:Agreement",
+      "odrl:profile": { "@id": "https://w3id.org/jeswr/odrl-delegation" },
+      "odrl:uid": { "@id": "https://alice.example/policies/root" },
+      "odrl:assigner": { "@id": "https://alice.example/profile/card#me" },
+      "odrl:permission": [
+        {
+          "odrl:action": { "@id": "odrl:read" },
+          "odrl:target": { "@id": "https://alice.example/data/records.ttl" },
+          "odrl:assignee": { "@id": "https://agent-a.example/id#it" }
+        },
+        {
+          "odrl:action": { "@id": "odrl:grantUse" },
+          "odrl:target": { "@id": "https://alice.example/data/records.ttl" },
+          "odrl:assignee": { "@id": "https://agent-a.example/id#it" },
+          "odrl:constraint": [{
+            "odrl:leftOperand": { "@id": "odrld:delegationDepth" },
+            "odrl:operator": { "@id": "odrl:lteq" },
+            "odrl:rightOperand": 1
+          }],
+          "odrl:duty": [{
+            "odrl:action": { "@id": "odrl:nextPolicy" },
+            "odrl:target": { "@id": "https://agent-a.example/policies/to-b" }
+          }]
+        }
+      ]
+    }
+  },
+  "credentialStatus": {
+    "type": "BitstringStatusListEntry",
+    "statusPurpose": "revocation",
+    "statusListIndex": "42",
+    "statusListCredential": "https://alice.example/status/agents"
+  },
+  "proof": {
+    "type": "DataIntegrityProof",
+    "cryptosuite": "eddsa-rdfc-2022",
+    "verificationMethod": "https://alice.example/profile/card#key-1",
+    "proofPurpose": "assertionMethod",
+    "created": "2026-07-01T00:00:00Z",
+    "proofValue": "z3sXa…"
+  }
+}</pre>
+  </section>
+
+  <section>
+    <h3>Step 2 — A issues the hop credential to B</h3>
+    <p>A signs the mandated downstream policy <code>to-b</code> ([[ODRL-DELEGATION]] §9 — note
+      its <code>odrld:delegatedUnder</code> edge back to Alice's root) with A's own key, and
+      status-lists it on A's list:</p>
+    <pre class="example json" title="Hop AgentAuthorizationCredential (agent A → summariser B)">
+{
+  "@context": [ "https://www.w3.org/ns/credentials/v2",
+    { "svc": "https://w3id.org/jeswr/solid-vc#",
+      "odrl": "http://www.w3.org/ns/odrl/2/",
+      "odrld": "https://w3id.org/jeswr/odrl-delegation#" } ],
+  "id": "https://agent-a.example/credentials/to-b",
+  "type": ["VerifiableCredential", "svc:AgentAuthorizationCredential"],
+  "issuer": "https://agent-a.example/id#it",
+  "validFrom": "2026-07-02T09:00:00Z",
+  "validUntil": "2026-10-01T00:00:00Z",
+  "credentialSubject": {
+    "id": "https://agent-a.example/id#it",
+    "svc:authorizes": { "@id": "https://agent-b.example/id#it" },
+    "svc:policy": {
+      "@id": "https://agent-a.example/policies/to-b",
+      "@type": "odrl:Agreement",
+      "odrl:profile": { "@id": "https://w3id.org/jeswr/odrl-delegation" },
+      "odrl:uid": { "@id": "https://agent-a.example/policies/to-b" },
+      "odrld:delegatedUnder": { "@id": "https://alice.example/policies/root" },
+      "odrl:assigner": { "@id": "https://agent-a.example/id#it" },
+      "odrl:assignee": { "@id": "https://agent-b.example/id#it" },
+      "odrl:permission": [{
+        "odrl:action": { "@id": "odrl:read" },
+        "odrl:target": { "@id": "https://alice.example/data/records.ttl" },
+        "odrl:assignee": { "@id": "https://agent-b.example/id#it" }
+      }]
+    }
+  },
+  "credentialStatus": {
+    "type": "BitstringStatusListEntry",
+    "statusPurpose": "revocation",
+    "statusListIndex": "7",
+    "statusListCredential": "https://agent-a.example/status/delegations"
+  },
+  "proof": {
+    "type": "DataIntegrityProof",
+    "cryptosuite": "eddsa-rdfc-2022",
+    "verificationMethod": "https://agent-a.example/id#key-1",
+    "proofPurpose": "assertionMethod",
+    "created": "2026-07-02T09:00:00Z",
+    "proofValue": "z5qLm…"
+  }
+}</pre>
+  </section>
+
+  <section>
+    <h3>Step 3 — B presents; the verifier decides</h3>
+    <p>B requests <code>read</code> on <code>records.ttl</code>, authenticating as
+      <code>https://agent-b.example/id#it</code> (DPoP-bound Solid-OIDC token) and presenting both
+      credentials. The verifier: extracts the two embedded Agreements (step 1); assembles
+      <code>[root, to-b]</code> via <code>odrld:delegatedUnder</code> (step 2); verifies both
+      signatures against keys resolved from Alice's and A's WebID profiles, both windows current
+      (Phase A); checks issuer = subject = assigner and <code>svc:authorizes</code> = assignee per
+      hop, and that Alice is the configured owner of the target (Phase B); fetches both status
+      lists — both bits clear, no <code>odrld:Revocation</code> found (Phase C); and runs
+      <code>evaluateDelegated([root, to-b], {agent: B, action: read, target: records.ttl},
+      {now})</code> → <code>permit</code> (Phase D). Result: <strong>permit</strong>. B requesting
+      <code>write</code>, or B re-delegating to anyone, denies in Phase D (outside the
+      intersection; depth exhausted). Anyone <em>other than B</em> replaying the presentation
+      denies at Phase D's assignee check — the token's WebID is not the leaf assignee.</p>
+  </section>
+
+  <section>
+    <h3>Step 4 — Revocation, both ways</h3>
+    <ul>
+      <li><strong>A revokes its own delegation:</strong> A sets bit 7 on
+        <code>https://agent-a.example/status/delegations</code> (and publishes the matching
+        <code>odrld:Revocation</code> of <code>to-b</code>). The next verification fails Phase C:
+        the bit maps to revoking policy <code>to-b</code> → deny.</li>
+      <li><strong>Alice cuts off the subtree:</strong> Alice did not issue the hop credential and
+        does not control A's status list — she publishes
+        <code>[] a odrld:Revocation ; odrld:revokedPolicy &lt;https://agent-a.example/policies/to-b&gt;</code>
+        under her authority (as the root's assigner, an ancestor, her statement is trusted per
+        [[ODRL-DELEGATION]] §7). Even with A's status bit still clear and every signature valid,
+        the union rule (<a href="#revocation-verification"></a>) denies. Alternatively Alice sets
+        the bit on her <em>own</em> root credential, which invalidates the entire chain including
+        A's direct access.</li>
+    </ul>
+  </section>
+</section>
+
+<section id="security">
+  <h2>Security Considerations</h2>
+
+  <section id="sec-key-compromise">
+    <h3>Key compromise of a mid-chain delegator</h3>
+    <p>
+      If agent A's signing key is compromised, the attacker can mint syntactically perfect hop
+      credentials delegating to attacker-controlled agents — signatures alone cannot distinguish
+      them from A's genuine issuances. The containment properties are structural:
+    </p>
+    <ul>
+      <li><strong>The blast radius is bounded above by A's own grant.</strong> Any forged hop
+        still evaluates under the full chain intersection: it can never exceed the scope, depth
+        (default 1, [[ODRL-DELEGATION]] §5.2.5), or duration Alice granted A, and a
+        <code>nextPolicy</code> mandate pins the only policy A may issue — a forged non-mandated
+        hop fails the edge check outright.</li>
+      <li><strong>Recovery is one ancestor action.</strong> Alice revokes A's hop / her root
+        credential; every descendant — genuine and forged — dies with it
+        (<a href="#revocation"></a>). Issuers SHOULD keep the ancestor-revocation path exercised
+        (tooling, monitoring) precisely for this event.</li>
+      <li><strong>Key rotation semantics are time-of-verification.</strong> Verifiers resolve
+        <code>verificationMethod</code> at verification time; removing a compromised key from A's
+        WebID profile / controller document immediately invalidates every credential signed with
+        it — including genuine ones, which must be re-issued. Deployments wanting historical
+        verification (audit) SHOULD retain superseded public keys marked with their
+        validity/compromise interval rather than deleting them, and MUST NOT accept a
+        compromised-marked key for current access decisions.</li>
+      <li>Issuers SHOULD prefer short <code>validUntil</code> windows on hop credentials over
+        long-lived ones — expiry is the revocation that needs no availability.</li>
+    </ul>
+  </section>
+
+  <section id="sec-status-availability">
+    <h3>Status-list availability</h3>
+    <p>
+      <a href="#revocation-verification"></a> deliberately couples authorization availability to
+      status-list availability: unretrievable status → deny. This converts a status-list outage
+      (or a targeted block of the verifier's path to it) into a denial of service for legitimate
+      delegates — the fail-closed cost this profile accepts, since the alternative (skip the check)
+      converts the same outage into un-revocability, which is strictly worse for an
+      authorization credential. Mitigations: verifiers SHOULD cache lists and honour
+      <code>ttl</code>; issuers SHOULD serve lists from infrastructure at least as available as
+      the resources the credentials guard, and SHOULD keep lists small in count (one list, many
+      entries — the ≥131,072-entry minimum also provides herd privacy). Verifiers concerned about
+      revealing verification patterns to issuers can retrieve via privacy-preserving transport
+      (e.g. Oblivious HTTP), as [[VC-BITSTRING-STATUS-LIST]] suggests. Status-list fetches are
+      server-side requests to attacker-influenceable URLs: fetchers MUST apply standard SSRF
+      hygiene (https-only, deny private/loopback/link-local/metadata address targets, size and
+      time caps, no credential forwarding).
+    </p>
+  </section>
+
+  <section id="sec-replay">
+    <h3>Replay of stale credentials vs the evaluator's <code>now</code></h3>
+    <p>
+      Three distinct staleness channels exist, and each is closed by a different control —
+      verifiers MUST apply all three with a single evaluation instant:
+    </p>
+    <ol>
+      <li><strong>Stale artifact:</strong> a credential replayed after <code>validUntil</code>, or
+        a policy exercised after its <code>odrl:dateTime</code> constraint — closed by Phase A's
+        window check and Phase D's temporal constraints respectively, both against the same
+        <var>now</var>. Using different clocks per phase re-opens the gap (e.g. a credential
+        checked at t₁ and the policy at t₂ &gt; expiry).</li>
+      <li><strong>Stale status:</strong> a credential replayed after revocation but against a
+        cached clear bit — bounded by the list's <code>ttl</code>; verifiers choose their cache
+        window as an explicit revocation-latency tolerance, and MUST NOT serve beyond
+        <code>ttl</code> when a refresh is possible.</li>
+      <li><strong>Stolen presentation:</strong> a third party replaying B's presentation — closed
+        not by freshness but by identity: the requester must authenticate as the leaf assignee
+        (Phase D), and challenge/domain-bound presentation proofs
+        (<a href="#presentations"></a>) additionally prevent cross-context replay of the
+        presentation artifact itself.</li>
+    </ol>
+    <p>Note that Data Integrity <code>proof.created</code> is optional and informative; verifiers
+      MUST NOT substitute it for <code>validFrom</code>/<code>validUntil</code> in the window
+      check.</p>
+  </section>
+
+  <section id="sec-issuer-binding">
+    <h3>Issuer–key binding</h3>
+    <p>
+      The controller check (Phase A gate 5) is a trust decision, not a string comparison. A naive
+      rule such as "the verification method IRI starts with the issuer IRI" is unsafe across
+      origins and path boundaries (e.g. <code>https://host/alice#key</code> vs another user's
+      document at <code>https://host/alice-evil</code>, or attacker-writable paths under the same
+      origin). Verifiers MUST resolve the verification method within a document the issuer
+      identifier's controller actually controls (the WebID profile document itself, or a DID
+      document whose <code>assertionMethod</code> lists the method) per [[VC-DATA-INTEGRITY]]'s
+      controller-document model. The reference implementation's <em>default</em> is the prefix
+      heuristic with an overridable <code>isControlledBy</code> seam; conforming chain verifiers
+      MUST override it with document-resolved control (<a href="#implementation-status"></a>).
+    </p>
+  </section>
+
+  <section id="sec-conflation">
+    <h3>Conflating credential validity with authorization</h3>
+    <p>
+      The most likely implementation error this note exists to prevent: treating "the credential
+      verified" as "the request is allowed". A verified hop credential proves only that a named
+      principal signed a named policy for a named agent and has not revoked it. Everything
+      load-bearing about <em>permission</em> — scope intersection, depth budget, prohibition
+      strictness, duty accumulation, expiry-of-authority — lives in Phase D and only there.
+      Symmetrically, running the delegation evaluator over unverified policies authorizes an
+      attacker who can fabricate RDF. Both halves are mandatory; neither is sufficient; the order
+      is fixed.
+    </p>
+  </section>
+
+  <section id="sec-summary-claims">
+    <h3>Unsigned-semantics risk of the summary claims</h3>
+    <p>
+      <code>svc:action</code>/<code>svc:target</code> are signed bytes but informative semantics
+      (<a href="#credential-shape"></a>): they can drift from the bound policy (issuer bug or
+      malice) and a consumer that authorizes on them bypasses every chain check. They exist for
+      display and indexing ("what is this credential about?"). Conforming chain verifiers ignore
+      them for decisions; auditors SHOULD flag credentials whose summaries exceed their policy.
+    </p>
+  </section>
+
+  <section id="sec-revocation-trust">
+    <h3>Trust in revocation statements</h3>
+    <p>
+      An <code>odrld:Revocation</code> is itself an assertion and inherits this note's
+      authentication problem: a hostile party must not be able to deny service by publishing
+      revocations of other people's policies. Verifiers MUST apply [[ODRL-DELEGATION]] §7's
+      attribution rule (assigner or ancestor assigner only) with <em>authenticated</em>
+      attribution — retrieval from the revoker's own authority, or, RECOMMENDED, the statement
+      wrapped in a credential signed by the revoker (issuance rules of <a href="#issuance"></a>,
+      minus the delegation-specific bindings). Note the asymmetry of failure: over-trusting a
+      revocation is denial of service; under-trusting one is continued access on withdrawn
+      authority. This profile prefers the former, but implementers should not read "fail-closed"
+      as license to accept unauthenticated revocations — that converts the DoS into a trivially
+      remote one.
+    </p>
+  </section>
+</section>
+
+<section id="privacy">
+  <h2>Privacy Considerations</h2>
+  <ul>
+    <li><strong>Status-list phone-home:</strong> checking a status entry reveals to the issuer
+      that <em>someone</em> is verifying <em>some</em> credential on that list at that moment.
+      The ≥131,072-entry minimum provides herd privacy over <em>which</em> credential
+      [[VC-BITSTRING-STATUS-LIST]]; timing and source-address correlation remain — caching and
+      OHTTP-style retrieval reduce them (<a href="#sec-status-availability"></a>).</li>
+    <li><strong>Delegation graphs are social graphs:</strong> a chain of hop credentials reveals
+      who works with whom, over what data, since when. Chains SHOULD be presented only to parties
+      that need to verify them, stored access-controlled (e.g. WAC-protected pod resources
+      [[WAC]]), and scoped minimally (one target, short validity). Selective-disclosure
+      cryptosuites (e.g. BBS-based) are a compatible future refinement via the proof-suite seam
+      but are out of scope here.</li>
+    <li><strong>Credential IRIs are trackable identifiers:</strong> a stable credential
+      <code>id</code> presented to multiple verifiers is linkable across them. Deployments
+      wanting unlinkability need per-audience issuance or selective disclosure; this profile's
+      accountability goal (auditable, attributable delegation) is in genuine tension with
+      unlinkability and deliberately prioritises the former.</li>
+  </ul>
+</section>
+
+<section id="implementation-status" class="informative">
+  <h2>Implementation status — implemented vs proposed</h2>
+  <p>Honest inventory as of this draft (2026-07-03), against
+    <code>@jeswr/solid-vc</code> <code>main@3c1219b</code> [[SOLID-VC-IMPL]] and
+    <code>@jeswr/solid-odrl</code> <code>feat/delegation-profile@18df183</code>
+    [[SOLID-ODRL-IMPL]]:</p>
+  <table class="simple">
+    <thead><tr><th>Requirement</th><th>Status</th><th>Where / gap</th></tr></thead>
+    <tbody>
+      <tr>
+        <td>VC 2.0 build / RDF round-trip; Data Integrity sign; <code>eddsa-rdfc-2022</code> +
+          <code>ecdsa-rdfc-2019</code>; pluggable proof-suite registry</td>
+        <td><strong>Implemented</strong></td>
+        <td><code>solid-vc</code> <code>issue()</code>, <code>DataIntegritySuite</code>,
+          <code>SuiteRegistry</code></td>
+      </tr>
+      <tr>
+        <td>Phase A gates (structural, proof, cryptosuite, signature, issuer binding, purpose,
+          validity window, trusted issuer) with structured error codes</td>
+        <td><strong>Implemented</strong></td>
+        <td><code>solid-vc</code> <code>verifyCredential()</code> — but see the two caveats
+          below</td>
+      </tr>
+      <tr>
+        <td>Document-resolved issuer–key controller check (<a href="#sec-issuer-binding"></a>)</td>
+        <td><strong>Partial</strong></td>
+        <td>the seam exists (<code>isControlledBy</code>); the <em>default</em> is the unsafe
+          prefix heuristic — a conforming chain verifier must supply a resolver</td>
+      </tr>
+      <tr>
+        <td><code>svc:AgentAuthorizationCredential</code> issuance
+          (<code>issueAgentAuthorization</code>) with issuer = subject = principal,
+          <code>svc:authorizes/action/target/policy</code></td>
+        <td><strong>Implemented</strong></td>
+        <td><code>solid-vc</code> <code>buildAgentAuthorizationCredential()</code> — emits the
+          <em>bare IRI-reference</em> policy form only</td>
+      </tr>
+      <tr>
+        <td>Policy content binding (embedded Agreement, or
+          <code>relatedResource</code> digest) — <a href="#policy-binding"></a></td>
+        <td><strong>Proposed</strong></td>
+        <td>not yet in <code>solid-vc</code>; the builder must gain an embedded-policy path and/or
+          <code>relatedResource</code> emission, and the verifier the digest check</td>
+      </tr>
+      <tr>
+        <td><code>credentialStatus</code> / Bitstring Status List — issuance, hosting, and the
+          Phase C gate</td>
+        <td><strong>Proposed</strong></td>
+        <td><code>solid-vc</code> defines the vocabulary constant only; no status gate exists in
+          <code>verifyCredential()</code></td>
+      </tr>
+      <tr>
+        <td>Presentation verification with challenge/domain binding
+          (<a href="#presentations"></a>)</td>
+        <td><strong>Proposed</strong></td>
+        <td><code>solid-vc</code> models presentations (types/serialisation) but exports no
+          <code>verifyPresentation</code></td>
+      </tr>
+      <tr>
+        <td>Phase D: fail-closed chain evaluation — edge authority, depth (default 1),
+          <code>nextPolicy</code> identity, scope intersection, strict prohibitions, duty
+          accumulation, expiry, revoked-set</td>
+        <td><strong>Implemented</strong></td>
+        <td><code>solid-odrl</code> <code>evaluateDelegated()</code> (delegation decision matrix +
+          adversarial suite)</td>
+      </tr>
+      <tr>
+        <td>PROV trail for the policy chain (<a href="#prov"></a>, first four triples)</td>
+        <td><strong>Implemented</strong></td>
+        <td><code>solid-odrl</code> <code>delegationProvenance()</code></td>
+      </tr>
+      <tr>
+        <td>PROV credential-layer extension (<code>prov:hadPrimarySource</code>, the verification
+          <code>prov:Activity</code>)</td>
+        <td><strong>Proposed</strong></td>
+        <td>this note</td>
+      </tr>
+      <tr>
+        <td>The composed chain verifier of <a href="#verification"></a> (assembly, cross-binding,
+          status ∪ revocation, then <code>evaluateDelegated</code>)</td>
+        <td><strong>Proposed</strong></td>
+        <td>the integration layer this note specifies; neither package implements it alone by
+          design</td>
+      </tr>
+      <tr>
+        <td>Server-side enforcement (a Solid resource server consuming chains in its
+          authorizer)</td>
+        <td><strong>Proposed / out of scope</strong></td>
+        <td>a separate server-architecture decision; this note only defines what such an
+          authorizer must check</td>
+      </tr>
+    </tbody>
+  </table>
+</section>
+
+<section id="relationship" class="informative">
+  <h2>Relationship to other work</h2>
+  <ul>
+    <li><strong>ZCAP-LD / object capabilities:</strong> the CCG's Authorization Capabilities work
+      also models delegation chains of signed artifacts. This note differs deliberately: authority
+      here is <em>policy-evaluated</em> (full ODRL semantics — prohibitions, duties, constraints,
+      conflict strategies) rather than capability-attenuated, identities are WebIDs rather than
+      key-centric invocations, and the invoker is authenticated by the transport (Solid-OIDC/DPoP)
+      rather than by an invocation proof. Deployments wanting pure capability semantics should
+      use ZCAP-LD; deployments needing ODRL-expressible obligations and audit-grade PROV need
+      this pairing.</li>
+    <li><strong>Bitstring Status List</strong> [[VC-BITSTRING-STATUS-LIST]] is used as-is; this
+      note adds only the mapping discipline of <a href="#revocation"></a>.</li>
+    <li><strong>UCAN and OAuth token-exchange chains</strong> solve delegated <em>invocation</em>
+      in bearer/JWT ecosystems; they carry no policy language and no RDF audit trail, which are
+      the requirements here.</li>
+  </ul>
+</section>
+
+</body>
+</html>
