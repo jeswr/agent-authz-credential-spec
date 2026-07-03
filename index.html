@@ -474,9 +474,9 @@
       <var>now</var> ≥ <code>validFrom</code>, and when <code>validUntil</code> is present also
       <var>now</var> ≤ <code>validUntil</code> (an absent <code>validUntil</code> makes the window
       open-ended above: the credential does not expire at the credential layer, and revocation or
-      the policy's own temporal constraints are the only cut-offs — which is why
-      <a href="#credential-shape"></a> says issuers SHOULD NOT omit it). (These are gates 1–8 of
-      the reference verifier
+      the policy's own temporal constraints are the only cut-offs — which is why the
+      <a href="#credential-shape">credential shape</a> says <code>validUntil</code> SHOULD be
+      present). (These are gates 1–8 of the reference verifier
       [[SOLID-VC-IMPL]].) Any failure → that verifier's structured code
       (<code>INVALID_SIGNATURE</code>, <code>EXPIRED</code>, …).</li>
     <li><strong>Phase B — cross-binding.</strong> For the credential binding
