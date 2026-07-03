@@ -224,7 +224,10 @@
 
   <section id="namespaces">
     <h3>Namespaces</h3>
-    <p>This note mints <strong>no new vocabulary</strong>. It uses, verbatim:</p>
+    <p>This note introduces <strong>no new namespace</strong>, and the only vocabulary it defines
+      is the five existing <code>svc:</code> terms below (formalising terms the reference
+      implementation introduced). Everything else is used verbatim from its defining
+      specification:</p>
     <table class="simple">
       <thead><tr><th>Prefix</th><th>Namespace</th><th>Defined by</th></tr></thead>
       <tbody>
@@ -337,11 +340,16 @@
         the credential carries a <code>relatedResource</code> entry for that IRI with
         <code>digestSRI</code> or <code>digestMultibase</code> (and SHOULD carry
         <code>mediaType</code>), per [[VC-DATA-MODEL-2.0]] §5.3. The verifier MUST dereference the
-        policy, verify the digest over the retrieved representation, and fail closed on any
-        mismatch or retrieval failure. Because RDF documents have many byte representations, the
-        digest binds one concrete representation; issuers using this form SHOULD publish the policy
-        as an immutable representation (e.g. content-addressed, or a versioned resource that is
-        never rewritten).</li>
+        policy, verify the digest over the retrieved representation octets, and fail closed on any
+        mismatch or retrieval failure. The RDF dataset handed to policy evaluation MUST be parsed
+        from <em>exactly those digest-verified octets</em> — interpreted per the
+        <code>relatedResource</code>'s <code>mediaType</code> (or, absent one, the retrieval's
+        <code>Content-Type</code>) with the policy IRI as the base IRI — never from a separate
+        dereference, a cache entry, or any other representation of the same IRI: a digest verified
+        over one representation says nothing about another. Because RDF documents have many byte
+        representations, the digest binds one concrete representation; issuers using this form
+        SHOULD publish the policy as an immutable representation (e.g. content-addressed, or a
+        versioned resource that is never rewritten).</li>
     </ol>
     <p>
       A credential with a bare, digest-less <code>svc:policy</code> IRI reference MUST be rejected
@@ -462,8 +470,13 @@
       verification with the SAME <var>now</var>: structural well-formedness; at least one proof; a
       registered, permitted cryptosuite; signature over the canonical claim graph;
       issuer–verification-method controller binding; <code>proofPurpose</code> =
-      <code>assertionMethod</code>; <var>now</var> ∈ [<code>validFrom</code>,
-      <code>validUntil</code>]. (These are gates 1–8 of the reference verifier
+      <code>assertionMethod</code>; <var>now</var> within the validity window —
+      <var>now</var> ≥ <code>validFrom</code>, and when <code>validUntil</code> is present also
+      <var>now</var> ≤ <code>validUntil</code> (an absent <code>validUntil</code> makes the window
+      open-ended above: the credential does not expire at the credential layer, and revocation or
+      the policy's own temporal constraints are the only cut-offs — which is why
+      <a href="#credential-shape"></a> says issuers SHOULD NOT omit it). (These are gates 1–8 of
+      the reference verifier
       [[SOLID-VC-IMPL]].) Any failure → that verifier's structured code
       (<code>INVALID_SIGNATURE</code>, <code>EXPIRED</code>, …).</li>
     <li><strong>Phase B — cross-binding.</strong> For the credential binding

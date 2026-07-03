@@ -44,8 +44,9 @@ worked accountability scenario follows the
 - an honest **implemented-vs-proposed inventory** against `solid-vc@3c1219b` and
   `solid-odrl feat/delegation-profile@18df183`.
 
-No new vocabulary is minted: the note is the normative home for the existing `svc:` agent-authz
-terms; the chain/revocation terms belong to the ODRL delegation profile.
+No new namespace is introduced: the only vocabulary the note defines is the formal definition of
+the five existing `svc:` agent-authz terms; the chain/revocation terms belong to the ODRL
+delegation profile.
 
 ## Viewing
 
