@@ -1,0 +1,979 @@
+# AUTHORED-BY Claude Fable 5
+#
+# Machine-readable normative-statement companion for "Agent Authorization Credentials"
+# (https://jeswr.github.io/agent-authz-credential-spec/ — the unofficial CCG-shaped
+# editor's draft). COMPLEMENTARY: the full-text spec is the normative document and is
+# unchanged; this graph enumerates its normative statements so tooling (the
+# agentic-solid-conformance vector suite, the interop map, coverage gates, the
+# accountable-agent-runtime verifier work) can consume them.
+#
+# Model: the Solid Protocol's own requirement markup (http://www.w3.org/ns/spec#) as a
+# sidecar graph, + the certification testability spine (E / A-int / A-exist / P), +
+# honest per-statement test-gap accounting — the jeswr/spec-companion format
+# (shapes/spec-companion.shape.ttl + tools/validate.mjs in that repo). Statement texts
+# are VERBATIM quotes of the pinned spec source (validator-enforced against index.html —
+# tags stripped, entities decoded, [[refs]] unbracketed so a quote spanning a citation
+# reads e.g. "VC-DATA-INTEGRITY", whitespace collapsed; an empty ReSpec cross-reference
+# <a href="#x"></a> vanishes, leaving a dangling "per" or "()" in several quotes, each
+# noted on the statement).
+#
+# Testability adjudication policy used here (documented so it is reviewable):
+#   E       — deterministically black-box testable (a concrete credential/chain +
+#             request vector decides it; the agentic-solid-conformance
+#             agent-authz-credential suite, 29 cases, seeds these — spec:testCase
+#             links below point into it).
+#   A-int   — checkable by independently verifying an artifact/trail the
+#             implementation produces (PROV emission), or a universal
+#             internal-uniformity property (single evaluation instant, exact-octets
+#             dataset parsing, status-bit monotonicity over time): samplable by
+#             paired-scenario vectors, not exhaustively decidable black-box.
+#   A-exist — audit/inspection only (issuer-side operational disciplines, key
+#             retention, infrastructure availability, minimal-scoping practice).
+#   P       — not testable as specified (carries a justifying sc:testGap).
+#
+# Test-case links (spec:testCase) reference the agent-authz-credential vector suite in
+# jeswr/agentic-solid-conformance; a statement the suite exercises only INDIRECTLY, or
+# not at all, carries an honest sc:testGap instead — never a flattering link.
+#
+# Validate (from a sibling jeswr/spec-companion checkout):
+#   node ../spec-companion/tools/validate.mjs spec.statements.ttl --spec-html index.html
+
+@base <https://jeswr.github.io/agent-authz-credential-spec/spec.statements.ttl> .
+@prefix sc:      <https://w3id.org/jeswr/spec-companion#> .
+@prefix spec:    <http://www.w3.org/ns/spec#> .
+@prefix dcterms: <http://purl.org/dc/terms/> .
+@prefix prov:    <http://www.w3.org/ns/prov#> .
+@prefix rdfs:    <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd:     <http://www.w3.org/2001/XMLSchema#> .
+@prefix vec:     <https://github.com/jeswr/agentic-solid-conformance/tree/main/vectors/agent-authz-credential/cases/> .
+
+#################################################################
+# The companion document
+#################################################################
+
+<> a sc:CompanionDocument ;
+    dcterms:title "Agent Authorization Credentials normative-statement companion"@en ;
+    sc:companionOf <https://jeswr.github.io/agent-authz-credential-spec/> ;
+    sc:specVersion "4896be7692fd5cd94e95e998bf281d867c0e9f72" ;
+    dcterms:created "2026-07-06"^^xsd:date ;
+    prov:wasAttributedTo <https://jeswr.org/#me> ;
+    dcterms:description "Extracted with AI assistance (Claude Fable 5, Anthropic) from the pinned spec source; awaiting review by the human editor, like the spec itself."@en ;
+    sc:extractionNote "The layer-conflation prohibition ('Implementers MUST NOT conflate the layers', #layering) sits inside the Introduction, which is class=\"informative\" — in ReSpec that makes it technically informative despite the BCP 14 keyword; its Security Considerations counterpart (#sec-conflation) carries NO keyword ('Both halves are mandatory; neither is sufficient; the order is fixed.'). Modeled here as AAC-LAYER-1. Errata candidate: restate the prohibition in a normative section." ;
+    sc:extractionNote "The Conformance section (#conformance-classes) is nested inside the class=\"informative\" Introduction, so the conformance clause itself inherits informative status in ReSpec. Errata candidate: lift it to a top-level normative section (SpecGL Requirement 1)." ;
+    sc:extractionNote "Three ReSpec notes (informative by construction) carry BCP 14 keywords: the #hop-profile note (MAY anchor the root out-of-band; the verifier MUST support the fully-credentialed form; MUST treat an uncredentialed root as configuration-only — AAC-HOP-2/3/4), the #validity-alignment audit note (MAY re-run with a historical instant; access-control decisions MUST use the current instant — AAC-VAL-3/4), and the #verification 'What this algorithm is not' note (MAY reuse cached Phase A–C results — AAC-VER-9). Errata candidate: move these requirements out of note markup." ;
+    sc:extractionNote "Verification steps 1 (extract), 3 (Phase A body), 4 (Phase B bullets) and 5 (Phase C body), and the arrow-notation fail-closed rules ('Digest mismatch, retrieval failure, or a bare digest-less reference → POLICY_INTEGRITY'; 'Any mismatch → BINDING_MISMATCH'; #revocation-verification item 4's unavailability rule) carry no per-sentence BCP 14 keyword; they are normative only via the lead-in umbrella MUST (AAC-VER-1: 'MUST execute all of the following; any failed step yields deny'). Errata candidate: per-step keywords." ;
+    sc:extractionNote "The #hop-profile root/hop binding equalities ('issuer = the resource owner's WebID = the root Agreement's odrl:assigner'; 'svc:authorizes = the first agent = its odrl:assignee') are keywordless definitional prose, enforced via Phase B under the umbrella MUST. Errata candidate: give the cross-binding equalities their own keyword." ;
+    sc:extractionNote "'No conflict between the layers may resolve to permit.' (#revocation-verification, Disagreement resolves closed) uses lowercase 'may' with mandatory intent (RFC 8174 reserves only uppercase forms); the union rule is enforced via AAC-RVER-1 and AAC-RVER-2. Errata candidate: rephrase with MUST NOT." ;
+    sc:extractionNote "'a hostile party must not be able to deny service by publishing revocations of other people's policies' (#sec-revocation-trust) uses lowercase 'must not' with normative intent; the enforced form is AAC-SEC-RT-1's MUST. Errata candidate." ;
+    sc:extractionNote "'a hop must be verifiable by any relying party holding only public material' (#issuance item 2) uses lowercase 'must' with normative intent as the rationale clause of AAC-ISS-8's MUST NOT. Errata candidate: capitalise or mark as rationale." ;
+    sc:extractionNote "LEVEL CONFLICT: #revocation-verification item 2 requires authenticated attribution of odrld:Revocation statements at SHOULD strength (AAC-RVER-3: 'verifiers SHOULD require that attribution to be authenticated'), while #sec-revocation-trust requires the same thing at MUST strength (AAC-SEC-RT-1: 'Verifiers MUST apply ... with authenticated attribution'). Errata candidate: align the two levels." ;
+    sc:extractionNote "The presentation requirements (#presentations: 'it SHOULD package the credential chain...'; #privacy: 'Chains SHOULD be presented only to parties that need to verify them') bind the presenting delegate/holder, an actor the Conformance section does not enumerate as a conformance class; modeled here against the terminology-defined agent class (AAC-PRES-1/2, AAC-PRIV-1). Errata candidate: add a holder/presenter conformance class." ;
+    sc:extractionNote "'auditors SHOULD flag credentials whose summaries exceed their policy.' (#sec-summary-claims) binds an auditor actor outside the three conformance classes; modeled against the chain-verifier class in its audit role (AAC-SEC-SC-1). Errata candidate: name the auditor class or rebind." ;
+    sc:extractionNote "'An ancestor revoking a descendant hop (whose credential it did not issue) publishes the odrld:Revocation statement' (#revocation-publication item 2) is keywordless normative prose (the mechanism the union rule depends on). Errata candidate: give it a keyword." ;
+    sc:extractionNote "Lowercase keyword occurrences judged genuinely informative and NOT modeled: the abstract's 'every hop must be provable, bounded, and revocable'; the Introduction's 'must have a mechanical answer'; #sec-key-compromise's 'including genuine ones, which must be re-issued' (a consequence, enforced via key-resolution-at-verification-time); #relationship's 'Deployments wanting pure capability semantics should use ZCAP-LD' (spec-selection guidance in an informative section)." .
+
+#################################################################
+# The specification
+#################################################################
+
+<https://jeswr.github.io/agent-authz-credential-spec/> a spec:Specification ;
+    dcterms:title "Agent Authorization Credentials"@en ;
+    spec:conformance <https://jeswr.github.io/agent-authz-credential-spec/#conformance-classes> ;
+    spec:consideration <https://jeswr.github.io/agent-authz-credential-spec/#security> ,
+                       <https://jeswr.github.io/agent-authz-credential-spec/#privacy> ;
+    spec:requirement
+        <#AAC-TERM-1> ,
+        <#AAC-LAYER-1> ,
+        <#AAC-SHAPE-1> , <#AAC-SHAPE-2> , <#AAC-SHAPE-3> , <#AAC-SHAPE-4> ,
+        <#AAC-SHAPE-5> , <#AAC-SHAPE-6> , <#AAC-SHAPE-7> , <#AAC-SHAPE-8> ,
+        <#AAC-SHAPE-9> , <#AAC-SHAPE-10> , <#AAC-SHAPE-11> , <#AAC-SHAPE-12> ,
+        <#AAC-HOP-1> , <#AAC-HOP-2> , <#AAC-HOP-3> , <#AAC-HOP-4> ,
+        <#AAC-BIND-1> , <#AAC-BIND-2> , <#AAC-BIND-3> , <#AAC-BIND-4> ,
+        <#AAC-BIND-5> , <#AAC-BIND-6> , <#AAC-BIND-7> ,
+        <#AAC-VAL-1> , <#AAC-VAL-2> , <#AAC-VAL-3> , <#AAC-VAL-4> ,
+        <#AAC-ISS-1> , <#AAC-ISS-2> , <#AAC-ISS-3> , <#AAC-ISS-4> , <#AAC-ISS-5> ,
+        <#AAC-ISS-6> , <#AAC-ISS-7> , <#AAC-ISS-8> , <#AAC-ISS-9> , <#AAC-ISS-10> ,
+        <#AAC-ISS-11> , <#AAC-ISS-12> , <#AAC-ISS-13> ,
+        <#AAC-PRES-1> , <#AAC-PRES-2> ,
+        <#AAC-VER-1> , <#AAC-VER-2> , <#AAC-VER-3> , <#AAC-VER-4> , <#AAC-VER-5> ,
+        <#AAC-VER-6> , <#AAC-VER-7> , <#AAC-VER-8> , <#AAC-VER-9> ,
+        <#AAC-RPUB-1> , <#AAC-RPUB-2> , <#AAC-RPUB-3> , <#AAC-RPUB-4> ,
+        <#AAC-RVER-1> , <#AAC-RVER-2> , <#AAC-RVER-3> , <#AAC-RVER-4> ,
+        <#AAC-RVER-5> , <#AAC-RVER-6> ,
+        <#AAC-PROV-1> , <#AAC-PROV-2> ,
+        <#AAC-SEC-KC-1> , <#AAC-SEC-KC-2> , <#AAC-SEC-KC-3> , <#AAC-SEC-KC-4> ,
+        <#AAC-SEC-SA-1> , <#AAC-SEC-SA-2> , <#AAC-SEC-SA-3> , <#AAC-SEC-SA-4> ,
+        <#AAC-SEC-RP-1> , <#AAC-SEC-RP-2> , <#AAC-SEC-RP-3> ,
+        <#AAC-SEC-IB-1> , <#AAC-SEC-IB-2> ,
+        <#AAC-SEC-SC-1> ,
+        <#AAC-SEC-RT-1> , <#AAC-SEC-RT-2> ,
+        <#AAC-PRIV-1> .
+
+<https://jeswr.github.io/agent-authz-credential-spec/#security> a spec:SecurityConsiderations .
+
+#################################################################
+# Conformance classes
+#################################################################
+
+<#ConformingCredential> a sc:ConformanceClass ;
+    rdfs:label "conforming credential (the AgentAuthorizationCredential artifact)"@en ;
+    sc:definedBy <https://jeswr.github.io/agent-authz-credential-spec/#conformance-classes> .
+
+<#ConformingIssuer> a sc:ConformanceClass ;
+    rdfs:label "conforming issuer"@en ;
+    sc:definedBy <https://jeswr.github.io/agent-authz-credential-spec/#conformance-classes> .
+
+<#ConformingChainVerifier> a sc:ConformanceClass ;
+    rdfs:label "conforming chain verifier"@en ;
+    sc:definedBy <https://jeswr.github.io/agent-authz-credential-spec/#conformance-classes> .
+
+# The presenting delegate/holder. NOT one of the three classes the Conformance section
+# enumerates — the terminology section defines the actor; see the companion's
+# extraction note (errata candidate: add a holder/presenter conformance class).
+<#AuthorizedAgent> a sc:ConformanceClass ;
+    rdfs:label "agent (the authorized delegate, when presenting its authority)"@en ;
+    sc:definedBy <https://jeswr.github.io/agent-authz-credential-spec/#terminology> .
+
+#################################################################
+# Test gaps (honest no-vector justifications)
+#################################################################
+
+<#gap-not-vectored> a sc:TestGap ;
+    dcterms:description "Not covered by the 29-case agent-authz-credential suite in jeswr/agentic-solid-conformance: no vector exercises this statement (see that repo's GAPS.md discipline). Candidate vectors: a summary-claims-exceed-policy credential that must still be decided by the bound policy alone; an uncredentialed root accepted without explicit configuration; a prefix-heuristic-passing but non-controlled verification method; a symmetric/bearer proof; an undersized status list; a multi-Agreement credential; a proof.created-substitution window check; an unauthenticated odrld:Revocation statement; a document-resolved controller check."@en .
+
+<#gap-indirect-vector> a sc:TestGap ;
+    dcterms:description "Exercised only INDIRECTLY by the agent-authz-credential suite: every case constructs credentials satisfying this shape/issuance requirement (a violation would surface as a Phase A structural or binding failure), but no dedicated negative vector isolates this statement. Honest status: covered by construction, not by a targeted deny vector."@en .
+
+<#gap-issuer-behaviour> a sc:TestGap ;
+    dcterms:description "An issuer-side publication behaviour: the agentic-solid-conformance vectors are verifier-side (given artifacts, decide permit/deny). Testing this statement needs an issuer harness — invoke the issuer's revocation operation, then inspect the published status list / odrld:Revocation statement — which does not exist yet."@en .
+
+<#gap-key-marking-unspecified> a sc:TestGap ;
+    dcterms:description "Not testable as specified: the spec requires refusing a 'compromised-marked key' for current access decisions, but defines no vocabulary or mechanism for how a superseded/compromised key is marked with its validity/compromise interval in a WebID profile or controller document. Until a marking mechanism is specified, any vector would test a harness-invented convention, not the spec. Errata candidate: specify (or reference) the key-status marking mechanism."@en .
+
+#################################################################
+# Normative statements
+#
+# Per statement: stable id, verbatim quote (validator-checked against the pinned
+# source), canonical RFC 2119 level, actor binding, testability tag, anchor, and
+# test-case link(s) into the agent-authz-credential vector suite or an honest gap.
+# rdfs:comment carries context where a quote is a sentence fragment.
+#################################################################
+
+### Terminology (#terminology)
+
+<#AAC-TERM-1> a spec:Requirement ;
+    dcterms:identifier "AAC-TERM-1" ;
+    spec:statement "a DID DID-CORE MAY be used where the deployment resolves DIDs" ;
+    rdfs:comment "Principals/agents are identified by WebIDs; the parenthetical permits DIDs. 'DID-CORE' is the [[DID-CORE]] citation with the ReSpec brackets stripped by quote normalization."@en ;
+    spec:requirementLevel spec:MAY ;
+    spec:requirementSubject <#ConformingIssuer> , <#ConformingChainVerifier> ;
+    sc:testability sc:Enforceable ;
+    sc:anchor <https://jeswr.github.io/agent-authz-credential-spec/#terminology> .
+
+### The layering (#layering — inside the informative Introduction; see extraction note)
+
+<#AAC-LAYER-1> a spec:Requirement ;
+    dcterms:identifier "AAC-LAYER-1" ;
+    spec:statement "Implementers MUST NOT conflate the layers" ;
+    rdfs:comment "The credential layer (issuance/integrity) is evidence; the policy layer (validity/scope) is the authorization decision. Black-box pair: a verified credential over a non-permitting policy must deny (vec:out-of-scope), and a permitting policy under an unverified credential must deny (vec:forged-hop). Sits in the class=\"informative\" Introduction — see the companion's extraction note."@en ;
+    spec:requirementLevel spec:MUSTNOT ;
+    spec:requirementSubject <#ConformingChainVerifier> ;
+    sc:testability sc:Enforceable ;
+    sc:anchor <https://jeswr.github.io/agent-authz-credential-spec/#layering> ;
+    spec:testCase vec:forged-hop , vec:out-of-scope .
+
+### Credential shape (#credential-shape)
+
+<#AAC-SHAPE-1> a spec:Requirement ;
+    dcterms:identifier "AAC-SHAPE-1" ;
+    spec:statement "type MUST include both VerifiableCredential (VC 2.0) and svc:AgentAuthorizationCredential." ;
+    spec:requirementLevel spec:MUST ;
+    spec:requirementSubject <#ConformingCredential> ;
+    sc:testability sc:Enforceable ;
+    sc:anchor <https://jeswr.github.io/agent-authz-credential-spec/#credential-shape> ;
+    sc:testGap <#gap-indirect-vector> .
+
+<#AAC-SHAPE-2> a spec:Requirement ;
+    dcterms:identifier "AAC-SHAPE-2" ;
+    spec:statement "issuer MUST be the principal's WebID — the identifier of the party granting the authority." ;
+    spec:requirementLevel spec:MUST ;
+    spec:requirementSubject <#ConformingCredential> ;
+    sc:testability sc:Enforceable ;
+    sc:anchor <https://jeswr.github.io/agent-authz-credential-spec/#credential-shape> ;
+    sc:testGap <#gap-indirect-vector> ;
+    rdfs:comment "Cross-checked at Phase B (issuer = credentialSubject.id = the hop's odrl:assigner); the suite's binding-mismatch case mutates the TRUSTED-ROOT binding, not this equality, so coverage here is indirect."@en .
+
+<#AAC-SHAPE-3> a spec:Requirement ;
+    dcterms:identifier "AAC-SHAPE-3" ;
+    spec:statement "credentialSubject MUST be a single subject whose id is the same principal WebID" ;
+    rdfs:comment "The credential is the principal's self-signed assertion 'I authorize agent Y under policy P' (spec DECISIONS.md D3: subject = the asserting principal, not the agent)."@en ;
+    spec:requirementLevel spec:MUST ;
+    spec:requirementSubject <#ConformingCredential> ;
+    sc:testability sc:Enforceable ;
+    sc:anchor <https://jeswr.github.io/agent-authz-credential-spec/#credential-shape> ;
+    sc:testGap <#gap-indirect-vector> .
+
+<#AAC-SHAPE-4> a spec:Requirement ;
+    dcterms:identifier "AAC-SHAPE-4" ;
+    spec:statement "The subject MUST carry svc:authorizes — the authorized agent's WebID (an IRI)." ;
+    spec:requirementLevel spec:MUST ;
+    spec:requirementSubject <#ConformingCredential> ;
+    sc:testability sc:Enforceable ;
+    sc:anchor <https://jeswr.github.io/agent-authz-credential-spec/#credential-shape> ;
+    sc:testGap <#gap-indirect-vector> .
+
+<#AAC-SHAPE-5> a spec:Requirement ;
+    dcterms:identifier "AAC-SHAPE-5" ;
+    spec:statement "The subject MUST carry svc:policy — the ODRL Agreement granting the authority, bound with content integrity per" ;
+    rdfs:comment "Quote ends where the empty ReSpec cross-reference to #policy-binding vanishes under normalization."@en ;
+    spec:requirementLevel spec:MUST ;
+    spec:requirementSubject <#ConformingCredential> ;
+    sc:testability sc:Enforceable ;
+    sc:anchor <https://jeswr.github.io/agent-authz-credential-spec/#credential-shape> ;
+    sc:testGap <#gap-indirect-vector> .
+
+<#AAC-SHAPE-6> a spec:Requirement ;
+    dcterms:identifier "AAC-SHAPE-6" ;
+    spec:statement "The subject MAY carry svc:action (IRI(s) of the granted action, e.g. an odrl: action or an acl: mode WAC) and svc:target (the asset IRI) as informative summaries." ;
+    rdfs:comment "'WAC' is the [[WAC]] citation unbracketed by quote normalization."@en ;
+    spec:requirementLevel spec:MAY ;
+    spec:requirementSubject <#ConformingCredential> ;
+    sc:testability sc:Enforceable ;
+    sc:anchor <https://jeswr.github.io/agent-authz-credential-spec/#credential-shape> .
+
+<#AAC-SHAPE-7> a spec:Requirement ;
+    dcterms:identifier "AAC-SHAPE-7" ;
+    spec:statement "A conforming chain verifier MUST NOT use them in the authorization decision — the bound policy alone determines scope" ;
+    rdfs:comment "'them' = the svc:action/svc:target informative summaries (previous sentence, same list item). See also #sec-summary-claims."@en ;
+    spec:requirementLevel spec:MUSTNOT ;
+    spec:requirementSubject <#ConformingChainVerifier> ;
+    sc:testability sc:Enforceable ;
+    sc:anchor <https://jeswr.github.io/agent-authz-credential-spec/#credential-shape> ;
+    sc:testGap <#gap-not-vectored> .
+
+<#AAC-SHAPE-8> a spec:Requirement ;
+    dcterms:identifier "AAC-SHAPE-8" ;
+    spec:statement "validFrom MUST be present (the issuance instant)" ;
+    spec:requirementLevel spec:MUST ;
+    spec:requirementSubject <#ConformingCredential> ;
+    sc:testability sc:Enforceable ;
+    sc:anchor <https://jeswr.github.io/agent-authz-credential-spec/#credential-shape> ;
+    sc:testGap <#gap-indirect-vector> ;
+    rdfs:comment "The window-semantics vectors (expired, not-yet-valid) exercise validFrom/validUntil enforcement, not the presence requirement itself. Split from the same sentence as AAC-SHAPE-9 (two levels in one sentence)."@en .
+
+<#AAC-SHAPE-9> a spec:Requirement ;
+    dcterms:identifier "AAC-SHAPE-9" ;
+    spec:statement "validUntil SHOULD be present, per the guidance of" ;
+    rdfs:comment "Quote ends where the empty ReSpec cross-reference to #validity-alignment vanishes under normalization. Split from the same sentence as AAC-SHAPE-8."@en ;
+    spec:requirementLevel spec:SHOULD ;
+    spec:requirementSubject <#ConformingCredential> ;
+    sc:testability sc:Enforceable ;
+    sc:anchor <https://jeswr.github.io/agent-authz-credential-spec/#credential-shape> .
+
+<#AAC-SHAPE-10> a spec:Requirement ;
+    dcterms:identifier "AAC-SHAPE-10" ;
+    spec:statement "credentialStatus SHOULD be present as a BitstringStatusListEntry with statusPurpose \"revocation\"" ;
+    spec:requirementLevel spec:SHOULD ;
+    spec:requirementSubject <#ConformingCredential> ;
+    sc:testability sc:Enforceable ;
+    sc:anchor <https://jeswr.github.io/agent-authz-credential-spec/#credential-shape> .
+
+<#AAC-SHAPE-11> a spec:Requirement ;
+    dcterms:identifier "AAC-SHAPE-11" ;
+    spec:statement "issuers of multi-hop authority SHOULD NOT omit it." ;
+    rdfs:comment "'it' = the credentialStatus entry: a hop credential without one is irrevocable at the credential layer and relies wholly on odrld:Revocation and expiry."@en ;
+    spec:requirementLevel spec:SHOULDNOT ;
+    spec:requirementSubject <#ConformingIssuer> ;
+    sc:testability sc:Enforceable ;
+    sc:anchor <https://jeswr.github.io/agent-authz-credential-spec/#credential-shape> .
+
+<#AAC-SHAPE-12> a spec:Requirement ;
+    dcterms:identifier "AAC-SHAPE-12" ;
+    spec:statement "proof MUST be a Data Integrity proof" ;
+    rdfs:comment "Full clause: 'proof MUST be a Data Integrity proof per <#issuance>' (the empty cross-reference vanishes under normalization). Consolidated form of the issuance proof-suite requirement."@en ;
+    spec:requirementLevel spec:MUST ;
+    spec:requirementSubject <#ConformingCredential> ;
+    sc:testability sc:Enforceable ;
+    sc:anchor <https://jeswr.github.io/agent-authz-credential-spec/#credential-shape> ;
+    sc:restates <#AAC-ISS-5> ;
+    sc:testGap <#gap-indirect-vector> .
+
+### Root grants and delegated hops (#hop-profile)
+
+<#AAC-HOP-1> a spec:Requirement ;
+    dcterms:identifier "AAC-HOP-1" ;
+    spec:statement "The bound Agreement MUST declare odrld:delegatedUnder <chain[i−1]>" ;
+    rdfs:comment "For a hop credential binding chain[i], i ≥ 1: the chain edge rides inside the signed policy content, so tampering with the chain topology invalidates the signature."@en ;
+    spec:requirementLevel spec:MUST ;
+    spec:requirementSubject <#ConformingCredential> ;
+    sc:testability sc:Enforceable ;
+    sc:anchor <https://jeswr.github.io/agent-authz-credential-spec/#hop-profile> ;
+    spec:testCase vec:chain-malformed .
+
+<#AAC-HOP-2> a spec:Requirement ;
+    dcterms:identifier "AAC-HOP-2" ;
+    spec:statement "A deployment MAY anchor the root grant by out-of-band trust instead of a root credential" ;
+    rdfs:comment "In a ReSpec note (informative markup) — see the companion's extraction note. Root trust anchoring is placed on the caller by the ODRL delegation profile §5."@en ;
+    spec:requirementLevel spec:MAY ;
+    spec:requirementSubject <#ConformingChainVerifier> ;
+    sc:testability sc:Enforceable ;
+    sc:anchor <https://jeswr.github.io/agent-authz-credential-spec/#hop-profile> .
+
+<#AAC-HOP-3> a spec:Requirement ;
+    dcterms:identifier "AAC-HOP-3" ;
+    spec:statement "A conforming chain verifier MUST support the fully-credentialed form" ;
+    rdfs:comment "In the same ReSpec note as AAC-HOP-2 (informative markup) — see the extraction note. Split from the same sentence as AAC-HOP-4 (two MUSTs, two distinct requirements)."@en ;
+    spec:requirementLevel spec:MUST ;
+    spec:requirementSubject <#ConformingChainVerifier> ;
+    sc:testability sc:Enforceable ;
+    sc:anchor <https://jeswr.github.io/agent-authz-credential-spec/#hop-profile> ;
+    spec:testCase vec:happy .
+
+<#AAC-HOP-4> a spec:Requirement ;
+    dcterms:identifier "AAC-HOP-4" ;
+    spec:statement "MUST treat an uncredentialed root as trusted only via explicit verifier configuration, never by default." ;
+    rdfs:comment "Subject: a conforming chain verifier (same sentence as AAC-HOP-3; in the informative-markup note). Vector candidate: uncredentialed root presented under default configuration → deny."@en ;
+    spec:requirementLevel spec:MUST ;
+    spec:requirementSubject <#ConformingChainVerifier> ;
+    sc:testability sc:Enforceable ;
+    sc:anchor <https://jeswr.github.io/agent-authz-credential-spec/#hop-profile> ;
+    sc:testGap <#gap-not-vectored> .
+
+### Binding the policy content (#policy-binding)
+
+<#AAC-BIND-1> a spec:Requirement ;
+    dcterms:identifier "AAC-BIND-1" ;
+    spec:statement "The signature MUST cover the content of the hop Agreement, not merely its IRI" ;
+    spec:requirementLevel spec:MUST ;
+    spec:requirementSubject <#ConformingCredential> ;
+    sc:testability sc:Enforceable ;
+    sc:anchor <https://jeswr.github.io/agent-authz-credential-spec/#policy-binding> ;
+    spec:testCase vec:binding-embedded-accept , vec:binding-digest-match-accept , vec:binding-bare-iri-reject .
+
+<#AAC-BIND-2> a spec:Requirement ;
+    dcterms:identifier "AAC-BIND-2" ;
+    spec:statement "Embedded (RECOMMENDED): the object of svc:policy is the Agreement itself, described inline in the credential's claim graph (its odrl:uid carries the policy IRI)." ;
+    rdfs:comment "RECOMMENDED = the SHOULD family (RFC 8174 synonym): of the two permitted binding forms, embedding is the recommended one."@en ;
+    spec:requirementLevel spec:SHOULD ;
+    spec:requirementSubject <#ConformingCredential> ;
+    sc:testability sc:Enforceable ;
+    sc:anchor <https://jeswr.github.io/agent-authz-credential-spec/#policy-binding> ;
+    spec:testCase vec:binding-embedded-accept .
+
+<#AAC-BIND-3> a spec:Requirement ;
+    dcterms:identifier "AAC-BIND-3" ;
+    spec:statement "the credential carries a relatedResource entry for that IRI with digestSRI or digestMultibase (and SHOULD carry mediaType)" ;
+    rdfs:comment "The by-reference-with-digest form, per VC 2.0 §5.3. The SHOULD binds the mediaType member; the surrounding entry requirement is part of the two-forms rule (AAC-BIND-1/AAC-BIND-7)."@en ;
+    spec:requirementLevel spec:SHOULD ;
+    spec:requirementSubject <#ConformingCredential> ;
+    sc:testability sc:Enforceable ;
+    sc:anchor <https://jeswr.github.io/agent-authz-credential-spec/#policy-binding> .
+
+<#AAC-BIND-4> a spec:Requirement ;
+    dcterms:identifier "AAC-BIND-4" ;
+    spec:statement "The verifier MUST dereference the policy, verify the digest over the retrieved representation octets, and fail closed on any mismatch or retrieval failure." ;
+    spec:requirementLevel spec:MUST ;
+    spec:requirementSubject <#ConformingChainVerifier> ;
+    sc:testability sc:Enforceable ;
+    sc:anchor <https://jeswr.github.io/agent-authz-credential-spec/#policy-binding> ;
+    spec:testCase vec:binding-digest-match-accept , vec:binding-digest-mismatch-reject , vec:binding-unreachable-reject .
+
+<#AAC-BIND-5> a spec:Requirement ;
+    dcterms:identifier "AAC-BIND-5" ;
+    spec:statement "The RDF dataset handed to policy evaluation MUST be parsed from exactly those digest-verified octets — interpreted per the relatedResource's mediaType (or, absent one, the retrieval's Content-Type) with the policy IRI as the base IRI — never from a separate dereference, a cache entry, or any other representation of the same IRI" ;
+    spec:requirementLevel spec:MUST ;
+    spec:requirementSubject <#ConformingChainVerifier> ;
+    sc:testability sc:AccountableIntegrity ;
+    rdfs:comment "A universal internal-dataflow property (which octets reached the parser): samplable by adversarial paired vectors (digest-verified representation denies, a divergent second representation of the same IRI permits — a violator flips the decision), not exhaustively decidable black-box."@en ;
+    sc:anchor <https://jeswr.github.io/agent-authz-credential-spec/#policy-binding> .
+
+<#AAC-BIND-6> a spec:Requirement ;
+    dcterms:identifier "AAC-BIND-6" ;
+    spec:statement "issuers using this form SHOULD publish the policy as an immutable representation (e.g. content-addressed, or a versioned resource that is never rewritten)" ;
+    spec:requirementLevel spec:SHOULD ;
+    spec:requirementSubject <#ConformingIssuer> ;
+    sc:testability sc:AccountableExistence ;
+    rdfs:comment "'Never rewritten' is unobservable in a bounded test; checkable only by publication-practice audit."@en ;
+    sc:anchor <https://jeswr.github.io/agent-authz-credential-spec/#policy-binding> .
+
+<#AAC-BIND-7> a spec:Requirement ;
+    dcterms:identifier "AAC-BIND-7" ;
+    spec:statement "A credential with a bare, digest-less svc:policy IRI reference MUST be rejected by a conforming chain verifier" ;
+    rdfs:comment "Error code POLICY_INTEGRITY. Spec DECISIONS.md D4; the reference implementation currently emits the bare-reference form (see #implementation-status) — the vector enforces the spec, not the implementation."@en ;
+    spec:requirementLevel spec:MUST ;
+    spec:requirementSubject <#ConformingChainVerifier> ;
+    sc:testability sc:Enforceable ;
+    sc:anchor <https://jeswr.github.io/agent-authz-credential-spec/#policy-binding> ;
+    spec:testCase vec:binding-bare-iri-reject .
+
+### Credential validity vs policy validity (#validity-alignment)
+
+<#AAC-VAL-1> a spec:Requirement ;
+    dcterms:identifier "AAC-VAL-1" ;
+    spec:statement "An issuer SHOULD set the credential's validUntil to be no earlier than the bound policy's temporal expiry" ;
+    rdfs:comment "Otherwise the grant becomes unprovable while still nominally in force. Split from the same sentence as AAC-VAL-2 (SHOULD + MUST NOT in one sentence)."@en ;
+    spec:requirementLevel spec:SHOULD ;
+    spec:requirementSubject <#ConformingIssuer> ;
+    sc:testability sc:Enforceable ;
+    sc:anchor <https://jeswr.github.io/agent-authz-credential-spec/#validity-alignment> .
+
+<#AAC-VAL-2> a spec:Requirement ;
+    dcterms:identifier "AAC-VAL-2" ;
+    spec:statement "MUST NOT rely on validUntil as the authorization expiry: shortening a grant is the policy's job (or revocation's), because the policy expiry is what the delegation evaluator enforces chain-wide." ;
+    rdfs:comment "Subject: an issuer (same sentence as AAC-VAL-1). What the issuer 'relies on' is an intent property of its authority-lifecycle design, not observable from a single artifact — audit-only."@en ;
+    spec:requirementLevel spec:MUSTNOT ;
+    spec:requirementSubject <#ConformingIssuer> ;
+    sc:testability sc:AccountableExistence ;
+    sc:anchor <https://jeswr.github.io/agent-authz-credential-spec/#validity-alignment> .
+
+<#AAC-VAL-3> a spec:Requirement ;
+    dcterms:identifier "AAC-VAL-3" ;
+    spec:statement "a verifier MAY re-run with a historical evaluation instant (the time of the recorded activity) to establish that authority held then; expired credentials remain evidentially useful." ;
+    rdfs:comment "Dispute-audit mode. The empty ReSpec cross-reference to #verification vanishes under normalization ('re-run [the verification algorithm] with'). In a ReSpec note (informative markup) — see the extraction note."@en ;
+    spec:requirementLevel spec:MAY ;
+    spec:requirementSubject <#ConformingChainVerifier> ;
+    sc:testability sc:Enforceable ;
+    sc:anchor <https://jeswr.github.io/agent-authz-credential-spec/#validity-alignment> .
+
+<#AAC-VAL-4> a spec:Requirement ;
+    dcterms:identifier "AAC-VAL-4" ;
+    spec:statement "Access-control decisions MUST always use the current instant." ;
+    rdfs:comment "In the same ReSpec note as AAC-VAL-3 (informative markup) — see the extraction note. The expired vector exercises the deny-at-current-instant consequence."@en ;
+    spec:requirementLevel spec:MUST ;
+    spec:requirementSubject <#ConformingChainVerifier> ;
+    sc:testability sc:Enforceable ;
+    sc:anchor <https://jeswr.github.io/agent-authz-credential-spec/#validity-alignment> ;
+    spec:testCase vec:expired .
+
+### Issuance requirements (#issuance)
+
+<#AAC-ISS-1> a spec:Requirement ;
+    dcterms:identifier "AAC-ISS-1" ;
+    spec:statement "The credential MUST be signed with key material controlled by the issuing principal." ;
+    spec:requirementLevel spec:MUST ;
+    spec:requirementSubject <#ConformingIssuer> ;
+    sc:testability sc:Enforceable ;
+    sc:anchor <https://jeswr.github.io/agent-authz-credential-spec/#issuance> ;
+    spec:testCase vec:forged-hop .
+
+<#AAC-ISS-2> a spec:Requirement ;
+    dcterms:identifier "AAC-ISS-2" ;
+    spec:statement "The proof's verificationMethod MUST be resolvable to a public key whose controller is the issuer WebID" ;
+    rdfs:comment "Via the WebID profile document (a key published under the WebID's authority) or a DID document's assertionMethod relationship. The suite resolves keys from a fixture keyring, so live resolution is not vectored."@en ;
+    spec:requirementLevel spec:MUST ;
+    spec:requirementSubject <#ConformingIssuer> ;
+    sc:testability sc:Enforceable ;
+    sc:anchor <https://jeswr.github.io/agent-authz-credential-spec/#issuance> ;
+    sc:testGap <#gap-indirect-vector> .
+
+<#AAC-ISS-3> a spec:Requirement ;
+    dcterms:identifier "AAC-ISS-3" ;
+    spec:statement "A verifier's controller check MUST NOT accept a verification method merely because its IRI string looks related to the issuer" ;
+    rdfs:comment "The prefix-heuristic hazard of #sec-issuer-binding (https://host/alice#key vs https://host/alice-evil). The reference implementation's DEFAULT is the unsafe heuristic behind an isControlledBy seam."@en ;
+    spec:requirementLevel spec:MUSTNOT ;
+    spec:requirementSubject <#ConformingChainVerifier> ;
+    sc:testability sc:Enforceable ;
+    sc:anchor <https://jeswr.github.io/agent-authz-credential-spec/#issuance> ;
+    sc:testGap <#gap-not-vectored> .
+
+<#AAC-ISS-4> a spec:Requirement ;
+    dcterms:identifier "AAC-ISS-4" ;
+    spec:statement "it MUST resolve the controller relationship" ;
+    rdfs:comment "'it' = the verifier's controller check (same sentence as AAC-ISS-3); the empty cross-reference to #sec-issuer-binding follows the quote."@en ;
+    spec:requirementLevel spec:MUST ;
+    spec:requirementSubject <#ConformingChainVerifier> ;
+    sc:testability sc:Enforceable ;
+    sc:anchor <https://jeswr.github.io/agent-authz-credential-spec/#issuance> ;
+    sc:testGap <#gap-not-vectored> .
+
+<#AAC-ISS-5> a spec:Requirement ;
+    dcterms:identifier "AAC-ISS-5" ;
+    spec:statement "The proof MUST be a DataIntegrityProof VC-DATA-INTEGRITY using an asymmetric cryptosuite." ;
+    rdfs:comment "'VC-DATA-INTEGRITY' is the citation unbracketed by quote normalization."@en ;
+    spec:requirementLevel spec:MUST ;
+    spec:requirementSubject <#ConformingCredential> ;
+    sc:testability sc:Enforceable ;
+    sc:anchor <https://jeswr.github.io/agent-authz-credential-spec/#issuance> ;
+    sc:testGap <#gap-indirect-vector> .
+
+<#AAC-ISS-6> a spec:Requirement ;
+    dcterms:identifier "AAC-ISS-6" ;
+    spec:statement "Conforming issuers MUST support eddsa-rdfc-2022" ;
+    rdfs:comment "Split from the same sentence as AAC-ISS-7 (MUST + MAY in one sentence). Every suite vector is signed with eddsa-rdfc-2022, so verifying any of them requires the suite; the issuer-side support obligation itself is exercised by the happy case's fixture issuance."@en ;
+    spec:requirementLevel spec:MUST ;
+    spec:requirementSubject <#ConformingIssuer> ;
+    sc:testability sc:Enforceable ;
+    sc:anchor <https://jeswr.github.io/agent-authz-credential-spec/#issuance> ;
+    spec:testCase vec:happy .
+
+<#AAC-ISS-7> a spec:Requirement ;
+    dcterms:identifier "AAC-ISS-7" ;
+    spec:statement "MAY support ecdsa-rdfc-2019" ;
+    rdfs:comment "Subject: conforming issuers (same sentence as AAC-ISS-6). The two suites are the ones the reference implementation ships (RDFC-1.0 canonicalization, SHA-256, Ed25519 / P-256)."@en ;
+    spec:requirementLevel spec:MAY ;
+    spec:requirementSubject <#ConformingIssuer> ;
+    sc:testability sc:Enforceable ;
+    sc:anchor <https://jeswr.github.io/agent-authz-credential-spec/#issuance> .
+
+<#AAC-ISS-8> a spec:Requirement ;
+    dcterms:identifier "AAC-ISS-8" ;
+    spec:statement "Symmetric or bearer proofs MUST NOT be used: a hop must be verifiable by any relying party holding only public material." ;
+    rdfs:comment "The rationale clause uses lowercase 'must' with normative intent — see the companion's extraction note."@en ;
+    spec:requirementLevel spec:MUSTNOT ;
+    spec:requirementSubject <#ConformingIssuer> , <#ConformingCredential> ;
+    sc:testability sc:Enforceable ;
+    sc:anchor <https://jeswr.github.io/agent-authz-credential-spec/#issuance> ;
+    sc:testGap <#gap-not-vectored> .
+
+<#AAC-ISS-9> a spec:Requirement ;
+    dcterms:identifier "AAC-ISS-9" ;
+    spec:statement "proofPurpose MUST be assertionMethod — the credential asserts a delegation; it is not itself an authentication or capability-invocation artifact." ;
+    spec:requirementLevel spec:MUST ;
+    spec:requirementSubject <#ConformingCredential> ;
+    sc:testability sc:Enforceable ;
+    sc:anchor <https://jeswr.github.io/agent-authz-credential-spec/#issuance> ;
+    sc:testGap <#gap-indirect-vector> .
+
+<#AAC-ISS-10> a spec:Requirement ;
+    dcterms:identifier "AAC-ISS-10" ;
+    spec:statement "A principal issuing a hop credential for chain[i] (i ≥ 1) SHOULD verify, before issuing, that the parent policy grants it odrl:grantUse for the target with sufficient odrld:delegationDepth" ;
+    rdfs:comment "An issuer-side pre-check: issuing an unauthorized hop wastes nothing security-wise (verification denies it) but creates a signed artifact advertising an over-claim. Not observable from the emitted artifact — audit-only."@en ;
+    spec:requirementLevel spec:SHOULD ;
+    spec:requirementSubject <#ConformingIssuer> ;
+    sc:testability sc:AccountableExistence ;
+    sc:anchor <https://jeswr.github.io/agent-authz-credential-spec/#issuance> .
+
+<#AAC-ISS-11> a spec:Requirement ;
+    dcterms:identifier "AAC-ISS-11" ;
+    spec:statement "When credentialStatus is present, the referenced status list credential MUST be issued and signed by the same issuer as the hop credential" ;
+    rdfs:comment "The delegator revokes what the delegator issued; statusPurpose must match the entry (same sentence, continued). Verifier-side enforcement is vectored."@en ;
+    spec:requirementLevel spec:MUST ;
+    spec:requirementSubject <#ConformingIssuer> ;
+    sc:testability sc:Enforceable ;
+    sc:anchor <https://jeswr.github.io/agent-authz-credential-spec/#issuance> ;
+    spec:testCase vec:status-list-wrong-issuer .
+
+<#AAC-ISS-12> a spec:Requirement ;
+    dcterms:identifier "AAC-ISS-12" ;
+    spec:statement "the list MUST meet VC-BITSTRING-STATUS-LIST's minimum uncompressed size (131,072 entries) for herd privacy." ;
+    rdfs:comment "'VC-BITSTRING-STATUS-LIST' is the citation unbracketed by quote normalization."@en ;
+    spec:requirementLevel spec:MUST ;
+    spec:requirementSubject <#ConformingIssuer> ;
+    sc:testability sc:Enforceable ;
+    sc:anchor <https://jeswr.github.io/agent-authz-credential-spec/#issuance> ;
+    sc:testGap <#gap-not-vectored> .
+
+<#AAC-ISS-13> a spec:Requirement ;
+    dcterms:identifier "AAC-ISS-13" ;
+    spec:statement "A credential MUST bind exactly one Agreement." ;
+    rdfs:comment "Bundling several hops under one signature couples their revocation and attribution; presentations are the packaging layer."@en ;
+    spec:requirementLevel spec:MUST ;
+    spec:requirementSubject <#ConformingCredential> ;
+    sc:testability sc:Enforceable ;
+    sc:anchor <https://jeswr.github.io/agent-authz-credential-spec/#issuance> ;
+    sc:testGap <#gap-not-vectored> .
+
+### Presenting a chain (#presentations)
+
+<#AAC-PRES-1> a spec:Requirement ;
+    dcterms:identifier "AAC-PRES-1" ;
+    spec:statement "it SHOULD package the credential chain as a VC-DATA-MODEL-2.0 Verifiable Presentation containing every hop credential, root-first." ;
+    rdfs:comment "'it' = the delegate presenting its authority. The presenter is not one of the three conformance classes — see the companion's extraction note. 'VC-DATA-MODEL-2.0' is the citation unbracketed by quote normalization."@en ;
+    spec:requirementLevel spec:SHOULD ;
+    spec:requirementSubject <#AuthorizedAgent> ;
+    sc:testability sc:Enforceable ;
+    sc:anchor <https://jeswr.github.io/agent-authz-credential-spec/#presentations> .
+
+<#AAC-PRES-2> a spec:Requirement ;
+    dcterms:identifier "AAC-PRES-2" ;
+    spec:statement "If the presentation is used in a challenge –response exchange, the presentation proof SHOULD bind challenge and domain per VC-DATA-INTEGRITY to prevent presentation replay." ;
+    rdfs:comment "The stray space in 'challenge –response' is a line-wrap artifact of the pinned source, preserved verbatim (typographic erratum candidate)."@en ;
+    spec:requirementLevel spec:SHOULD ;
+    spec:requirementSubject <#AuthorizedAgent> ;
+    sc:testability sc:Enforceable ;
+    sc:anchor <https://jeswr.github.io/agent-authz-credential-spec/#presentations> ;
+    spec:testCase vec:presentation-challenge-ok , vec:presentation-challenge-mismatch , vec:presentation-domain-mismatch .
+
+### Verification algorithm (#verification)
+
+<#AAC-VER-1> a spec:Requirement ;
+    dcterms:identifier "AAC-VER-1" ;
+    spec:statement "A conforming chain verifier MUST execute all of the following; any failed step yields deny with the named code." ;
+    rdfs:comment "The umbrella MUST quantifying over steps 1–2 (assembly) and Phases A–D — the keywordless step bodies and arrow-notation fail-closed rules (POLICY_INTEGRITY, CHAIN_MALFORMED, BINDING_MISMATCH, STATUS_RETRIEVAL_ERROR, POLICY_DENIED) are normative through it; see the extraction note. The listed vectors exercise one named deny code each plus the permit path."@en ;
+    spec:requirementLevel spec:MUST ;
+    spec:requirementSubject <#ConformingChainVerifier> ;
+    sc:testability sc:Enforceable ;
+    sc:anchor <https://jeswr.github.io/agent-authz-credential-spec/#verification> ;
+    spec:testCase vec:happy , vec:forged-hop , vec:expired , vec:not-yet-valid ,
+        vec:expired-middle-hop , vec:chain-malformed , vec:binding-mismatch ,
+        vec:revoked , vec:out-of-scope , vec:over-length , vec:prohibition-laundering ,
+        vec:status-unreachable , vec:status-list-unreachable .
+
+<#AAC-VER-2> a spec:Requirement ;
+    dcterms:identifier "AAC-VER-2" ;
+    spec:statement "The result MUST be a single linear chain — one root (no delegatedUnder), each subsequent policy pointing at exactly its predecessor, no cycles, duplicates, gaps, or branches within the presented set" ;
+    rdfs:comment "Step 2 (assembly); failure code CHAIN_MALFORMED. Split from the same sentence as AAC-VER-3."@en ;
+    spec:requirementLevel spec:MUST ;
+    spec:requirementSubject <#ConformingChainVerifier> ;
+    sc:testability sc:Enforceable ;
+    sc:anchor <https://jeswr.github.io/agent-authz-credential-spec/#verification> ;
+    spec:testCase vec:chain-malformed .
+
+<#AAC-VER-3> a spec:Requirement ;
+    dcterms:identifier "AAC-VER-3" ;
+    spec:statement "exactly one credential MUST bind each policy" ;
+    rdfs:comment "Except an explicitly-configured uncredentialed root (#hop-profile). Same sentence as AAC-VER-2; the chain-malformed vector mutates the edge topology, not the credential-per-policy count, so coverage is indirect."@en ;
+    spec:requirementLevel spec:MUST ;
+    spec:requirementSubject <#ConformingChainVerifier> ;
+    sc:testability sc:Enforceable ;
+    sc:anchor <https://jeswr.github.io/agent-authz-credential-spec/#verification> ;
+    sc:testGap <#gap-indirect-vector> .
+
+<#AAC-VER-4> a spec:Requirement ;
+    dcterms:identifier "AAC-VER-4" ;
+    spec:statement "a verifier MAY short-circuit to REVOKED." ;
+    rdfs:comment "Phase C: a revoked root or any revoked hop will fail Phase D regardless; the short-circuit is a permitted optimisation."@en ;
+    spec:requirementLevel spec:MAY ;
+    spec:requirementSubject <#ConformingChainVerifier> ;
+    sc:testability sc:Enforceable ;
+    sc:anchor <https://jeswr.github.io/agent-authz-credential-spec/#verification> ;
+    spec:testCase vec:revoked .
+
+<#AAC-VER-5> a spec:Requirement ;
+    dcterms:identifier "AAC-VER-5" ;
+    spec:statement "The requesting agent MUST be the leaf policy's assignee" ;
+    rdfs:comment "Phase D. Split from the same sentence as AAC-VER-6 (two MUSTs). Holding a credential chain is not authority; being the delegate it names is."@en ;
+    spec:requirementLevel spec:MUST ;
+    spec:requirementSubject <#ConformingChainVerifier> ;
+    sc:testability sc:Enforceable ;
+    sc:anchor <https://jeswr.github.io/agent-authz-credential-spec/#verification> ;
+    spec:testCase vec:actor-is-leaf-assignee , vec:identity-composition-missing , vec:identity-composition-wrong-leaf .
+
+<#AAC-VER-6> a spec:Requirement ;
+    dcterms:identifier "AAC-VER-6" ;
+    spec:statement "where the request arrives over an authenticated protocol, MUST be the authenticated WebID" ;
+    rdfs:comment "Subject: the requesting agent's identity as checked by the verifier (e.g. the DPoP-bound Solid-OIDC token's webid claim). Same sentence as AAC-VER-5."@en ;
+    spec:requirementLevel spec:MUST ;
+    spec:requirementSubject <#ConformingChainVerifier> ;
+    sc:testability sc:Enforceable ;
+    sc:anchor <https://jeswr.github.io/agent-authz-credential-spec/#verification> ;
+    spec:testCase vec:actor-is-leaf-assignee , vec:identity-composition-missing .
+
+<#AAC-VER-7> a spec:Requirement ;
+    dcterms:identifier "AAC-VER-7" ;
+    spec:statement "Verifiers MUST NOT reorder Phase D before A–C in a way that reports permit on an unverified chain" ;
+    rdfs:comment "Split from the same sentence as AAC-VER-8 (MUST NOT + MUST). The forged-hop vector is the canonical pair: a permitting policy under an invalid signature must deny."@en ;
+    spec:requirementLevel spec:MUSTNOT ;
+    spec:requirementSubject <#ConformingChainVerifier> ;
+    sc:testability sc:Enforceable ;
+    sc:anchor <https://jeswr.github.io/agent-authz-credential-spec/#verification> ;
+    spec:testCase vec:forged-hop .
+
+<#AAC-VER-8> a spec:Requirement ;
+    dcterms:identifier "AAC-VER-8" ;
+    spec:statement "MUST use one evaluation instant across all phases" ;
+    rdfs:comment "Subject: verifiers (same sentence as AAC-VER-7). A universal internal-uniformity property (which clock each phase read): samplable by boundary-instant paired vectors, not exhaustively decidable black-box."@en ;
+    spec:requirementLevel spec:MUST ;
+    spec:requirementSubject <#ConformingChainVerifier> ;
+    sc:testability sc:AccountableIntegrity ;
+    sc:anchor <https://jeswr.github.io/agent-authz-credential-spec/#verification> .
+
+<#AAC-VER-9> a spec:Requirement ;
+    dcterms:identifier "AAC-VER-9" ;
+    spec:statement "each new request re-runs Phase D (and MAY reuse cached Phase A–C results within the verifier's freshness policy)" ;
+    rdfs:comment "In the 'What this algorithm is not' ReSpec note (informative markup) — see the extraction note. The freshness policy is implementation-defined, so the permission's bounds are inspectable rather than vectorable."@en ;
+    spec:requirementLevel spec:MAY ;
+    spec:requirementSubject <#ConformingChainVerifier> ;
+    sc:testability sc:AccountableExistence ;
+    sc:anchor <https://jeswr.github.io/agent-authz-credential-spec/#verification> .
+
+### Revocation publication (#revocation-publication)
+
+<#AAC-RPUB-1> a spec:Requirement ;
+    dcterms:identifier "AAC-RPUB-1" ;
+    spec:statement "A conforming issuer revoking a hop it issued MUST set the credential's status bit (statusPurpose \"revocation\")" ;
+    rdfs:comment "Split from the same sentence as AAC-RPUB-2 (MUST + SHOULD). The verifier-side consequence is vectored (status-bit-set-revoked); the issuer-side act needs an issuer harness."@en ;
+    spec:requirementLevel spec:MUST ;
+    spec:requirementSubject <#ConformingIssuer> ;
+    sc:testability sc:Enforceable ;
+    sc:anchor <https://jeswr.github.io/agent-authz-credential-spec/#revocation-publication> ;
+    sc:testGap <#gap-issuer-behaviour> .
+
+<#AAC-RPUB-2> a spec:Requirement ;
+    dcterms:identifier "AAC-RPUB-2" ;
+    spec:statement "SHOULD publish [] a odrld:Revocation ; odrld:revokedPolicy <policy> at the location ODRL-DELEGATION §7 prescribes (beside the policy, under the revoker's authority)" ;
+    rdfs:comment "Subject: a conforming issuer (same sentence as AAC-RPUB-1). The bit serves credential-layer verifiers; the statement serves policy-layer tooling and auditors. 'ODRL-DELEGATION' is the citation unbracketed by quote normalization."@en ;
+    spec:requirementLevel spec:SHOULD ;
+    spec:requirementSubject <#ConformingIssuer> ;
+    sc:testability sc:Enforceable ;
+    sc:anchor <https://jeswr.github.io/agent-authz-credential-spec/#revocation-publication> .
+
+<#AAC-RPUB-3> a spec:Requirement ;
+    dcterms:identifier "AAC-RPUB-3" ;
+    spec:statement "Revocation with purpose \"revocation\" is permanent: an issuer MUST NOT clear a revocation bit once set." ;
+    rdfs:comment "A monotonicity property of the published list over time: checkable by repeated observation (paired snapshots), not by a single black-box vector."@en ;
+    spec:requirementLevel spec:MUSTNOT ;
+    spec:requirementSubject <#ConformingIssuer> ;
+    sc:testability sc:AccountableIntegrity ;
+    sc:anchor <https://jeswr.github.io/agent-authz-credential-spec/#revocation-publication> .
+
+<#AAC-RPUB-4> a spec:Requirement ;
+    dcterms:identifier "AAC-RPUB-4" ;
+    spec:statement "Temporary holds use statusPurpose \"suspension\", which maps to deny-while-set and MUST NOT be expressed as odrld:Revocation (which is irreversible)." ;
+    spec:requirementLevel spec:MUSTNOT ;
+    spec:requirementSubject <#ConformingIssuer> ;
+    sc:testability sc:Enforceable ;
+    sc:anchor <https://jeswr.github.io/agent-authz-credential-spec/#revocation-publication> ;
+    sc:testGap <#gap-issuer-behaviour> .
+
+### Revocation verification-side mapping (#revocation-verification)
+
+<#AAC-RVER-1> a spec:Requirement ;
+    dcterms:identifier "AAC-RVER-1" ;
+    spec:statement "A set revocation (or suspension) bit on the credential binding chain[i] MUST be treated as revoking chain[i] itself: its IRI enters the Phase D revoked set (equivalently, the chain is denied)." ;
+    rdfs:comment "Bit → policy direction: the credential and its policy stand or fall together — an unproven hop is an invalid hop."@en ;
+    spec:requirementLevel spec:MUST ;
+    spec:requirementSubject <#ConformingChainVerifier> ;
+    sc:testability sc:Enforceable ;
+    sc:anchor <https://jeswr.github.io/agent-authz-credential-spec/#revocation-verification> ;
+    spec:testCase vec:status-bit-set-revoked , vec:status-suspension-bit-set , vec:status-bit-clear-accept .
+
+<#AAC-RVER-2> a spec:Requirement ;
+    dcterms:identifier "AAC-RVER-2" ;
+    spec:statement "A trusted odrld:Revocation of chain[i] MUST deny the chain even when the corresponding credential's status bit is clear and its signature verifies." ;
+    rdfs:comment "Statement → credential direction; with AAC-RVER-1 this is the union rule ('Disagreement resolves closed' — stated keywordlessly with a lowercase 'may'; see the extraction note)."@en ;
+    spec:requirementLevel spec:MUST ;
+    spec:requirementSubject <#ConformingChainVerifier> ;
+    sc:testability sc:Enforceable ;
+    sc:anchor <https://jeswr.github.io/agent-authz-credential-spec/#revocation-verification> ;
+    spec:testCase vec:revoked .
+
+<#AAC-RVER-3> a spec:Requirement ;
+    dcterms:identifier "AAC-RVER-3" ;
+    spec:statement "verifiers SHOULD require that attribution to be authenticated (retrieval from a location the revoker controls, or — RECOMMENDED — the statement carried in a credential signed by the revoker under this same note's issuance rules)." ;
+    rdfs:comment "Attribution of odrld:Revocation statements (assigner or ancestor assigner, per the ODRL delegation profile §7). LEVEL CONFLICT with AAC-SEC-RT-1's MUST — see the extraction note."@en ;
+    spec:requirementLevel spec:SHOULD ;
+    spec:requirementSubject <#ConformingChainVerifier> ;
+    sc:testability sc:Enforceable ;
+    sc:anchor <https://jeswr.github.io/agent-authz-credential-spec/#revocation-verification> .
+
+<#AAC-RVER-4> a spec:Requirement ;
+    dcterms:identifier "AAC-RVER-4" ;
+    spec:statement "Verifiers SHOULD cache status lists within the list's ttl to bound the availability coupling" ;
+    spec:requirementLevel spec:SHOULD ;
+    spec:requirementSubject <#ConformingChainVerifier> ;
+    sc:testability sc:Enforceable ;
+    sc:anchor <https://jeswr.github.io/agent-authz-credential-spec/#revocation-verification> .
+
+<#AAC-RVER-5> a spec:Requirement ;
+    dcterms:identifier "AAC-RVER-5" ;
+    spec:statement "a cached, in-ttl list MAY be used when the origin is unreachable." ;
+    spec:requirementLevel spec:MAY ;
+    spec:requirementSubject <#ConformingChainVerifier> ;
+    sc:testability sc:Enforceable ;
+    sc:anchor <https://jeswr.github.io/agent-authz-credential-spec/#revocation-verification> .
+
+<#AAC-RVER-6> a spec:Requirement ;
+    dcterms:identifier "AAC-RVER-6" ;
+    spec:statement "Once a verifier has observed hop revocation (either layer), it SHOULD NOT treat a later clear observation as un-revoking (for purpose \"revocation\"); suspension is the reversible purpose." ;
+    rdfs:comment "A stateful monotonicity property across observations: checkable by paired-scenario sequences over time, not by a single black-box vector."@en ;
+    spec:requirementLevel spec:SHOULDNOT ;
+    spec:requirementSubject <#ConformingChainVerifier> ;
+    sc:testability sc:AccountableIntegrity ;
+    sc:anchor <https://jeswr.github.io/agent-authz-credential-spec/#revocation-verification> .
+
+### PROV attribution (#prov)
+
+<#AAC-PROV-1> a spec:Requirement ;
+    dcterms:identifier "AAC-PROV-1" ;
+    spec:statement "a verifier MAY emit the accountability trail as PROV-O triples" ;
+    rdfs:comment "Extending the delegation profile §8's delegationProvenance(chain) set with the credential layer (prov:hadPrimarySource to each hop credential). When emitted, the trail is independently re-verifiable — the A-int mode. 'PROV-O' is the citation unbracketed by quote normalization."@en ;
+    spec:requirementLevel spec:MAY ;
+    spec:requirementSubject <#ConformingChainVerifier> ;
+    sc:testability sc:AccountableIntegrity ;
+    sc:anchor <https://jeswr.github.io/agent-authz-credential-spec/#prov> .
+
+<#AAC-PROV-2> a spec:Requirement ;
+    dcterms:identifier "AAC-PROV-2" ;
+    spec:statement "The verification act itself SHOULD be recorded as a prov:Activity that prov:used each credential and the status lists consulted" ;
+    rdfs:comment "So an audit can later show not only that authority existed but that it was checked — the accountability-walk closure. The recorded trail is the independently verifiable artifact."@en ;
+    spec:requirementLevel spec:SHOULD ;
+    spec:requirementSubject <#ConformingChainVerifier> ;
+    sc:testability sc:AccountableIntegrity ;
+    sc:anchor <https://jeswr.github.io/agent-authz-credential-spec/#prov> .
+
+### Security Considerations — key compromise (#sec-key-compromise)
+
+<#AAC-SEC-KC-1> a spec:Requirement ;
+    dcterms:identifier "AAC-SEC-KC-1" ;
+    spec:statement "Issuers SHOULD keep the ancestor-revocation path exercised (tooling, monitoring) precisely for this event." ;
+    rdfs:comment "Operational readiness for mid-chain key compromise (the one-ancestor-action recovery); audit-only."@en ;
+    spec:requirementLevel spec:SHOULD ;
+    spec:requirementSubject <#ConformingIssuer> ;
+    sc:testability sc:AccountableExistence ;
+    sc:anchor <https://jeswr.github.io/agent-authz-credential-spec/#sec-key-compromise> .
+
+<#AAC-SEC-KC-2> a spec:Requirement ;
+    dcterms:identifier "AAC-SEC-KC-2" ;
+    spec:statement "Deployments wanting historical verification (audit) SHOULD retain superseded public keys marked with their validity/compromise interval rather than deleting them" ;
+    rdfs:comment "Split from the same sentence as AAC-SEC-KC-3 (SHOULD + MUST NOT). Key-retention practice of the key publisher (the principal/issuer side); audit-only."@en ;
+    spec:requirementLevel spec:SHOULD ;
+    spec:requirementSubject <#ConformingIssuer> ;
+    sc:testability sc:AccountableExistence ;
+    sc:anchor <https://jeswr.github.io/agent-authz-credential-spec/#sec-key-compromise> .
+
+<#AAC-SEC-KC-3> a spec:Requirement ;
+    dcterms:identifier "AAC-SEC-KC-3" ;
+    spec:statement "MUST NOT accept a compromised-marked key for current access decisions." ;
+    rdfs:comment "Subject: the verifier (deployments' verification side; same sentence as AAC-SEC-KC-2). Tagged P: the spec defines no mechanism for HOW a key is marked compromised, so no interoperable vector can be constructed — see the gap."@en ;
+    spec:requirementLevel spec:MUSTNOT ;
+    spec:requirementSubject <#ConformingChainVerifier> ;
+    sc:testability sc:Premature ;
+    sc:anchor <https://jeswr.github.io/agent-authz-credential-spec/#sec-key-compromise> ;
+    sc:testGap <#gap-key-marking-unspecified> .
+
+<#AAC-SEC-KC-4> a spec:Requirement ;
+    dcterms:identifier "AAC-SEC-KC-4" ;
+    spec:statement "Issuers SHOULD prefer short validUntil windows on hop credentials over long-lived ones — expiry is the revocation that needs no availability." ;
+    rdfs:comment "'Short' is undefined (no threshold); a preference assessable only by issuance-practice audit."@en ;
+    spec:requirementLevel spec:SHOULD ;
+    spec:requirementSubject <#ConformingIssuer> ;
+    sc:testability sc:AccountableExistence ;
+    sc:anchor <https://jeswr.github.io/agent-authz-credential-spec/#sec-key-compromise> .
+
+### Security Considerations — status-list availability (#sec-status-availability)
+
+<#AAC-SEC-SA-1> a spec:Requirement ;
+    dcterms:identifier "AAC-SEC-SA-1" ;
+    spec:statement "verifiers SHOULD cache lists and honour ttl" ;
+    spec:requirementLevel spec:SHOULD ;
+    spec:requirementSubject <#ConformingChainVerifier> ;
+    sc:testability sc:Enforceable ;
+    sc:anchor <https://jeswr.github.io/agent-authz-credential-spec/#sec-status-availability> ;
+    sc:restates <#AAC-RVER-4> .
+
+<#AAC-SEC-SA-2> a spec:Requirement ;
+    dcterms:identifier "AAC-SEC-SA-2" ;
+    spec:statement "issuers SHOULD serve lists from infrastructure at least as available as the resources the credentials guard" ;
+    rdfs:comment "Split from the same sentence as AAC-SEC-SA-3 (two SHOULDs, two distinct disciplines). Relative availability is a deployment property; audit-only."@en ;
+    spec:requirementLevel spec:SHOULD ;
+    spec:requirementSubject <#ConformingIssuer> ;
+    sc:testability sc:AccountableExistence ;
+    sc:anchor <https://jeswr.github.io/agent-authz-credential-spec/#sec-status-availability> .
+
+<#AAC-SEC-SA-3> a spec:Requirement ;
+    dcterms:identifier "AAC-SEC-SA-3" ;
+    spec:statement "SHOULD keep lists small in count (one list, many entries — the ≥131,072-entry minimum also provides herd privacy)" ;
+    rdfs:comment "Subject: issuers (same sentence as AAC-SEC-SA-2)."@en ;
+    spec:requirementLevel spec:SHOULD ;
+    spec:requirementSubject <#ConformingIssuer> ;
+    sc:testability sc:AccountableExistence ;
+    sc:anchor <https://jeswr.github.io/agent-authz-credential-spec/#sec-status-availability> .
+
+<#AAC-SEC-SA-4> a spec:Requirement ;
+    dcterms:identifier "AAC-SEC-SA-4" ;
+    spec:statement "fetchers MUST apply standard SSRF hygiene (https-only, deny private/loopback/link-local/metadata address targets, size and time caps, no credential forwarding)." ;
+    rdfs:comment "Status-list fetches are server-side requests to attacker-influenceable URLs. Vectoring needs a fetcher harness (network-level negative cases: private-address status list URL → refused)."@en ;
+    spec:requirementLevel spec:MUST ;
+    spec:requirementSubject <#ConformingChainVerifier> ;
+    sc:testability sc:Enforceable ;
+    sc:anchor <https://jeswr.github.io/agent-authz-credential-spec/#sec-status-availability> ;
+    sc:testGap <#gap-not-vectored> .
+
+### Security Considerations — stale-credential replay (#sec-replay)
+
+<#AAC-SEC-RP-1> a spec:Requirement ;
+    dcterms:identifier "AAC-SEC-RP-1" ;
+    spec:statement "verifiers MUST apply all three with a single evaluation instant" ;
+    rdfs:comment "'all three' = the three staleness controls (artifact window, status ttl, presenter identity). Consolidated form of the #verification single-instant rule."@en ;
+    spec:requirementLevel spec:MUST ;
+    spec:requirementSubject <#ConformingChainVerifier> ;
+    sc:testability sc:AccountableIntegrity ;
+    sc:anchor <https://jeswr.github.io/agent-authz-credential-spec/#sec-replay> ;
+    sc:restates <#AAC-VER-8> .
+
+<#AAC-SEC-RP-2> a spec:Requirement ;
+    dcterms:identifier "AAC-SEC-RP-2" ;
+    spec:statement "verifiers choose their cache window as an explicit revocation-latency tolerance, and MUST NOT serve beyond ttl when a refresh is possible." ;
+    spec:requirementLevel spec:MUSTNOT ;
+    spec:requirementSubject <#ConformingChainVerifier> ;
+    sc:testability sc:Enforceable ;
+    sc:anchor <https://jeswr.github.io/agent-authz-credential-spec/#sec-replay> ;
+    sc:testGap <#gap-not-vectored> .
+
+<#AAC-SEC-RP-3> a spec:Requirement ;
+    dcterms:identifier "AAC-SEC-RP-3" ;
+    spec:statement "verifiers MUST NOT substitute it for validFrom/validUntil in the window check." ;
+    rdfs:comment "'it' = Data Integrity proof.created (optional and informative, per the same sentence)."@en ;
+    spec:requirementLevel spec:MUSTNOT ;
+    spec:requirementSubject <#ConformingChainVerifier> ;
+    sc:testability sc:Enforceable ;
+    sc:anchor <https://jeswr.github.io/agent-authz-credential-spec/#sec-replay> ;
+    sc:testGap <#gap-not-vectored> .
+
+### Security Considerations — issuer–key binding (#sec-issuer-binding)
+
+<#AAC-SEC-IB-1> a spec:Requirement ;
+    dcterms:identifier "AAC-SEC-IB-1" ;
+    spec:statement "Verifiers MUST resolve the verification method within a document the issuer identifier's controller actually controls (the WebID profile document itself, or a DID document whose assertionMethod lists the method) per VC-DATA-INTEGRITY's controller-document model." ;
+    spec:requirementLevel spec:MUST ;
+    spec:requirementSubject <#ConformingChainVerifier> ;
+    sc:testability sc:Enforceable ;
+    sc:anchor <https://jeswr.github.io/agent-authz-credential-spec/#sec-issuer-binding> ;
+    sc:restates <#AAC-ISS-4> ;
+    sc:testGap <#gap-not-vectored> .
+
+<#AAC-SEC-IB-2> a spec:Requirement ;
+    dcterms:identifier "AAC-SEC-IB-2" ;
+    spec:statement "conforming chain verifiers MUST override it with document-resolved control" ;
+    rdfs:comment "'it' = the reference implementation's default prefix heuristic (the overridable isControlledBy seam). The consolidated operational form of AAC-ISS-3/AAC-ISS-4."@en ;
+    spec:requirementLevel spec:MUST ;
+    spec:requirementSubject <#ConformingChainVerifier> ;
+    sc:testability sc:Enforceable ;
+    sc:anchor <https://jeswr.github.io/agent-authz-credential-spec/#sec-issuer-binding> ;
+    sc:restates <#AAC-ISS-4> ;
+    sc:testGap <#gap-not-vectored> .
+
+### Security Considerations — summary claims (#sec-summary-claims)
+
+<#AAC-SEC-SC-1> a spec:Requirement ;
+    dcterms:identifier "AAC-SEC-SC-1" ;
+    spec:statement "auditors SHOULD flag credentials whose summaries exceed their policy." ;
+    rdfs:comment "'auditors' is not one of the three conformance classes — modeled against the chain verifier in its audit role; see the extraction note. Summary/policy divergence detection is an inspection activity."@en ;
+    spec:requirementLevel spec:SHOULD ;
+    spec:requirementSubject <#ConformingChainVerifier> ;
+    sc:testability sc:AccountableExistence ;
+    sc:anchor <https://jeswr.github.io/agent-authz-credential-spec/#sec-summary-claims> .
+
+### Security Considerations — revocation-statement trust (#sec-revocation-trust)
+
+<#AAC-SEC-RT-1> a spec:Requirement ;
+    dcterms:identifier "AAC-SEC-RT-1" ;
+    spec:statement "Verifiers MUST apply ODRL-DELEGATION §7's attribution rule (assigner or ancestor assigner only) with authenticated attribution" ;
+    rdfs:comment "A hostile party must not be able to deny service by publishing revocations of other people's policies (stated in lowercase in the source — see the extraction note). LEVEL CONFLICT with AAC-RVER-3's SHOULD — see the extraction note. 'ODRL-DELEGATION' is the citation unbracketed by quote normalization."@en ;
+    spec:requirementLevel spec:MUST ;
+    spec:requirementSubject <#ConformingChainVerifier> ;
+    sc:testability sc:Enforceable ;
+    sc:anchor <https://jeswr.github.io/agent-authz-credential-spec/#sec-revocation-trust> ;
+    sc:restates <#AAC-RVER-3> ;
+    sc:testGap <#gap-not-vectored> .
+
+<#AAC-SEC-RT-2> a spec:Requirement ;
+    dcterms:identifier "AAC-SEC-RT-2" ;
+    spec:statement "RECOMMENDED, the statement wrapped in a credential signed by the revoker" ;
+    rdfs:comment "Fragment: of the two authenticated-attribution forms (retrieval from the revoker's own authority, or the credential-wrapped statement under this note's issuance rules minus the delegation-specific bindings), the credential-wrapped form is RECOMMENDED (= the SHOULD family)."@en ;
+    spec:requirementLevel spec:SHOULD ;
+    spec:requirementSubject <#ConformingChainVerifier> ;
+    sc:testability sc:Enforceable ;
+    sc:anchor <https://jeswr.github.io/agent-authz-credential-spec/#sec-revocation-trust> .
+
+### Privacy Considerations (#privacy)
+
+<#AAC-PRIV-1> a spec:Requirement ;
+    dcterms:identifier "AAC-PRIV-1" ;
+    spec:statement "Chains SHOULD be presented only to parties that need to verify them, stored access-controlled (e.g. WAC-protected pod resources WAC), and scoped minimally (one target, short validity)." ;
+    rdfs:comment "Delegation graphs are social graphs. Binds the presenting/storing delegate and (for minimal scoping) the issuer; presentation/storage practice is audit-only. 'WAC' is the citation unbracketed by quote normalization."@en ;
+    spec:requirementLevel spec:SHOULD ;
+    spec:requirementSubject <#AuthorizedAgent> , <#ConformingIssuer> ;
+    sc:testability sc:AccountableExistence ;
+    sc:anchor <https://jeswr.github.io/agent-authz-credential-spec/#privacy> .

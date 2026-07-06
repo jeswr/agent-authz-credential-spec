@@ -48,6 +48,23 @@ No new namespace is introduced: the only vocabulary the note defines is the form
 the five existing `svc:` agent-authz terms; the chain/revocation terms belong to the ODRL
 delegation profile.
 
+## Machine-readable companion
+
+`spec.statements.ttl` is the **machine-readable normative-statement companion** (Turtle
+sidecar): every normative statement as an anchored `spec:Requirement` with a verbatim
+quote, RFC 2119 level, conformance-class binding, E/A-int/A-exist/P testability tag,
+links into the [`agentic-solid-conformance`](https://github.com/jeswr/agentic-solid-conformance)
+agent-authz-credential vector suite, and honest test-gap accounting. **Complementary —
+`index.html` remains the sole normative text.** The companion pins the spec source commit
+it was extracted from (`sc:specVersion`); a change to the spec's normative text and a
+re-extracted companion must land in the same commit. Format/shapes/validator:
+[`jeswr/spec-companion`](https://github.com/jeswr/spec-companion). Validate from a sibling
+`spec-companion` checkout:
+
+```sh
+node ../spec-companion/tools/validate.mjs spec.statements.ttl --spec-html index.html
+```
+
 ## Viewing
 
 Open `index.html` in a browser (ReSpec renders client-side from `https://www.w3.org/Tools/respec/`),
