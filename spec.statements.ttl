@@ -706,7 +706,8 @@
     spec:requirementLevel spec:SHOULD ;
     spec:requirementSubject <#ConformingIssuer> ;
     sc:testability sc:Enforceable ;
-    sc:anchor <https://jeswr.github.io/agent-authz-credential-spec/#revocation-publication> .
+    sc:anchor <https://jeswr.github.io/agent-authz-credential-spec/#revocation-publication> ;
+    sc:testGap <#gap-issuer-behaviour> .
 
 <#AAC-RPUB-3> a spec:Requirement ;
     dcterms:identifier "AAC-RPUB-3" ;
